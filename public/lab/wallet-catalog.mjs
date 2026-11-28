@@ -34,6 +34,7 @@ export const EARN = {
   'puzzled-spin':    { name: 'Puzzled Spin', run: { amber: 20, why: 'a run of five' }, clear: { shards: 1, why: 'all five solved' } },
   'tough-sleddin':   { name: 'Tough Sleddin', run: { amber: 20, why: 'all three winter worlds sledded' }, best: { shards: 1, why: 'a new best total' } },
   'color-by-numbers': { name: 'Color by Numbers', picture: { amber: 20, why: 'a finished picture' }, masterpiece: { shards: 1, why: 'a Paintbrush or Stained Glass picture' } },
+  'heist-adrenaline': { name: 'Heist Adrenaline', run: { amber: 20, why: 'a break-in played' }, best: { shards: 1, why: 'a new best haul out of the evidence room' } },
   'send-it':         { name: 'Send It!', flight: { amber: 20, why: 'a flight off the pier' }, best: { shards: 1, why: 'a new best distance' } },
   // IRL pays more (JC, Nov 14 2026: "this earns more Amber and other loot"), with its own daily cap
   'irl':             { name: 'IRL', cap: { amber: 300, shards: 6 }, set: { amber: 40, why: 'a challenge' }, goal: { shards: 1, why: 'beat the goal' }, best: { shards: 1, why: 'a new personal best' } },

@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<script src="/lab/fill.js"></script>
+<title>Heist Adrenaline · Capra Lab</title>
+<meta name="description" content="Break into the evidence room on night vision. Bag what you can, find the floor plan, and get out the right door before the guards catch you.">
+<meta name="theme-color" content="#0B0F1A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Capra Lab">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #120E18; --night: #0B0F1A; --panel: #1A2132; --panel-2: #232C42; --paper: #FFF8EC;
+    --tape: #FFD23F; --magenta: #FF3D8B; --cyan: #29D3F0; --green: #5BE38A; --nv: #57D8A0; --red: #FF5A5A; --shadow: #05030A;
+    --display: Bangers, Impact, "Arial Narrow Bold", system-ui, sans-serif;
+    --sl: env(safe-area-inset-left); --sr: env(safe-area-inset-right); --st: env(safe-area-inset-top); --sb: env(safe-area-inset-bottom);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--night); color: var(--paper);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--tape); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+
+  .stage { position: fixed; inset: 0 0 auto; height: var(--lab-h, 100%); overflow: hidden; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #safe { position: fixed; inset: 0; visibility: hidden; pointer-events: none; padding: var(--st) var(--sr) var(--sb) var(--sl); }
+  .layer { position: absolute; inset: 0; }
+
+  .bar { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: calc(var(--st) + 10px) max(16px, var(--sr)) 0 max(16px, var(--sl)); pointer-events: none; }
+  .bar > * { pointer-events: auto; }
+  .bar-right { display: flex; gap: 8px; }
+  .round-btn { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; padding: 0;
+    background: rgba(18, 14, 24, 0.72); border: 2px solid var(--shadow); font-family: var(--display); font-size: 22px; line-height: 1; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .round-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 58px; padding: 10px 26px; border-radius: 18px; text-decoration: none;
+    background: var(--tape); color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 5px 0 var(--shadow); font-size: 18px; font-weight: 800; letter-spacing: 0.02em; }
+  .btn:active { transform: translate(3px, 4px); box-shadow: 1px 1px 0 var(--shadow); }
+  .btn.alt { background: var(--panel); color: var(--paper); border-color: var(--shadow); }
+
+  /* ---------- the menu ---------- */
+  .menu { overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 14px; align-items: center;
+    padding: calc(var(--st) + 62px) max(16px, var(--sr)) calc(var(--sb) + 18px) max(16px, var(--sl));
+    background: radial-gradient(120% 70% at 50% 0%, #18213A 0%, var(--night) 60%); }
+  .menu .col { display: contents; }
+  .title { margin: 0; text-align: center; font-family: var(--display); font-weight: 400; font-size: clamp(50px, 14vw, 92px); line-height: 0.86; letter-spacing: 0.04em;
+    color: var(--paper); text-shadow: 4px 0 var(--magenta), -4px 0 var(--cyan), 0 6px 0 var(--shadow); transform: rotate(-3deg); }
+  .title em { font-style: normal; color: var(--tape); display: block; }
+  .tag { margin: 0 auto; max-width: 440px; text-align: center; font-size: 15px; font-weight: 700; line-height: 1.38; color: rgba(255, 248, 236, 0.9); }
+  .art { width: 100%; max-width: 560px; border-radius: 20px; border: 3px solid var(--ink); box-shadow: 5px 6px 0 var(--shadow); overflow: hidden; background: #111827; line-height: 0; }
+  .art svg { width: 100%; height: auto; display: block; }
+  .menu-card { width: 100%; max-width: 560px; display: grid; gap: 12px; padding: 14px; border-radius: 22px;
+    background: rgba(18, 14, 24, 0.82); border: 3px solid var(--ink); box-shadow: 5px 6px 0 var(--shadow); }
+  .label { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: 0.16em; color: rgba(255, 248, 236, 0.75); }
+  .floors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .floor { display: grid; gap: 3px; justify-items: center; align-content: start; padding: 10px 4px 9px; border-radius: 14px; background: var(--panel); border: 2px solid var(--shadow); text-align: center; color: var(--paper); }
+  .floor b { font-family: var(--display); font-weight: 400; font-size: 23px; letter-spacing: 0.05em; line-height: 1; }
+  .floor span { font-size: 11px; font-weight: 800; color: rgba(255, 248, 236, 0.75); line-height: 1.25; }
+  .floor small { font-size: 11px; font-weight: 800; color: var(--tape); }
+  .floor[aria-pressed="true"] { background: var(--tape); color: var(--ink); border-color: var(--ink); box-shadow: 3px 4px 0 var(--shadow); }
+  .floor[aria-pressed="true"] span, .floor[aria-pressed="true"] small { color: rgba(18, 14, 24, 0.8); }
+  .menu .btn.go { width: 100%; font-family: var(--display); font-weight: 400; font-size: 30px; letter-spacing: 0.06em; min-height: 64px; }
+  .best-line { margin: 0; text-align: center; font-size: 13px; font-weight: 800; color: rgba(255, 248, 236, 0.8); }
+
+  /* ---------- the break-in (the canvas draws it all) ---------- */
+  .quit { position: absolute; z-index: 4; top: calc(var(--st) + 7px); left: max(10px, var(--sl)); }
+  /* upright in a break-in: the floor plays wide */
+  .rotate { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; align-content: center; gap: 14px; padding: 30px; text-align: center; background: rgba(8, 10, 18, 0.96); }
+  .rotate svg { width: 88px; height: 88px; animation: tilt 1.8s ease-in-out infinite; }
+  @keyframes tilt { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+  .rotate b { font-family: var(--display); font-weight: 400; font-size: 36px; letter-spacing: 0.05em; color: var(--tape); }
+  .rotate p { margin: 0; max-width: 320px; font-size: 15px; font-weight: 700; line-height: 1.4; color: rgba(255, 248, 236, 0.85); }
+
+  /* ---------- results ---------- */
+  .results { overflow-y: auto; -webkit-overflow-scrolling: touch; background: rgba(8, 10, 18, 0.97);
+    padding: calc(var(--st) + 64px) max(16px, var(--sr)) calc(var(--sb) + 22px) max(16px, var(--sl)); }
+  .res-body { width: 100%; max-width: 560px; margin: 0 auto; display: grid; gap: 16px; }
+  .res-body .col { display: contents; }
+  .total { margin: 0; text-align: center; font-family: var(--display); font-weight: 400; line-height: 0.9; letter-spacing: 0.04em; }
+  .total small { display: block; font-family: Inter, system-ui, sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; color: var(--tape); }
+  .total span { display: block; font-size: clamp(60px, 17vw, 100px); text-shadow: 4px 0 var(--magenta), -4px 0 var(--cyan), 0 6px 0 var(--shadow); }
+  .total em { display: inline-block; margin-top: 6px; padding: 4px 12px; border-radius: 999px; background: var(--magenta); color: var(--ink); border: 2px solid var(--ink); font-style: normal; font-family: Inter, system-ui, sans-serif; font-size: 13px; font-weight: 800; }
+  .rows { display: grid; gap: 8px; }
+  .row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--panel); border: 2px solid var(--shadow); }
+  .row i { font-style: normal; font-size: 26px; }
+  .row b { font-family: var(--display); font-weight: 400; font-size: 21px; letter-spacing: 0.04em; line-height: 1; }
+  .row small { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: rgba(255, 248, 236, 0.72); }
+  .row strong { font-family: var(--display); font-weight: 400; font-size: 28px; letter-spacing: 0.03em; font-variant-numeric: tabular-nums; }
+  .row.lost strong { color: rgba(255, 248, 236, 0.45); }
+  .res-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .paid { margin: 0; text-align: center; font-size: 13px; font-weight: 700; color: rgba(255, 248, 236, 0.78); }
+  .paid:empty { display: none; }
+
+  /* ---------- how to play ---------- */
+  .sheet { position: fixed; inset: 0 0 auto; height: var(--lab-h, 100%); z-index: 40; display: grid; place-items: center; padding: calc(var(--st) + 16px) max(16px, var(--sr)) calc(var(--sb) + 16px) max(16px, var(--sl)); background: rgba(5, 3, 10, 0.75); }
+  .sheet-card { width: 100%; max-width: 480px; max-height: 100%; overflow: auto; padding: 20px 18px; border-radius: 20px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 5px 6px 0 var(--shadow); }
+  .sheet-card h2 { margin: 0 0 10px; font-family: var(--display); font-weight: 400; font-size: 32px; letter-spacing: 0.04em; }
+  .sheet-card ol { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 7px; font-size: 15px; font-weight: 600; line-height: 1.4; }
+  .sheet-card .btn { width: 100%; }
+
+  /* Sideways (JC, Nov 15 2026: "All games need to maximize viewport in landscape mode"): the menu's words and the
+     picture on the left, the floors and BREAK IN on the right; the results in two columns. The break-in itself is
+     sideways only. */
+  @media (orientation: landscape) and (min-width: 600px) {
+    .menu { flex-direction: row; align-items: center; justify-content: center; gap: 28px; padding-top: calc(var(--st) + 58px); }
+    .menu .col { display: grid; gap: 12px; width: min(48%, 560px); align-content: center; }
+    .menu .col { min-width: 0; }
+    .title { font-size: clamp(40px, 6.2vw, 96px); text-align: left; }
+    .tag { text-align: left; margin: 0; }
+    .art { max-height: 42vh; }
+    .art svg { height: 100%; }
+    .res-body { max-width: 1180px; grid-template-columns: 1fr 1fr; column-gap: 28px; align-items: start; }
+    .res-body .col { display: grid; gap: 14px; align-content: start; min-width: 0; }
+    .total span { font-size: clamp(56px, 8vw, 96px); white-space: nowrap; }
+  }
+  @media (orientation: landscape) and (max-height: 430px) {
+    .art { display: none; }
+    .tag { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="cv" aria-label="The evidence room"></canvas>
+
+  <!-- the menu -->
+  <section class="layer menu" id="menu">
+    <div class="col">
+      <h1 class="title">HEIST <em>ADRENALINE</em></h1>
+      <p class="tag">Break into the evidence room on night vision. Bag what you can, find the floor plan, and get out the right door before the guards catch you.</p>
+      <div class="art" aria-hidden="true">
+        <svg viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="beam" x1="1" y1="0" x2="0" y2="0.3"><stop offset="0" stop-color="#FFF4C2" stop-opacity=".75"/><stop offset="1" stop-color="#FFF4C2" stop-opacity="0"/></linearGradient>
+            <radialGradient id="nvg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#B8FFD8"/><stop offset="1" stop-color="#2FBF7A"/></radialGradient>
+            <pattern id="block" width="40" height="20" patternUnits="userSpaceOnUse"><rect width="40" height="20" fill="#1C2438"/><path d="M0 19.5h40M20 0v10M0 10h40M0 0v0M10 10v10M30 10v10" stroke="#121827" stroke-width="2"/></pattern>
+            <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#000" opacity=".22"/></pattern>
+          </defs>
+          <rect width="640" height="300" fill="url(#block)"/>
+          <rect y="236" width="640" height="64" fill="#10151F"/>
+          <path d="M0 236h640" stroke="#05070C" stroke-width="4"/>
+          <!-- the cage at the back -->
+          <g transform="translate(250 64)">
+            <rect width="150" height="172" fill="#0E131D" stroke="#05070C" stroke-width="4"/>
+            <g stroke="#6B7690" stroke-width="2" opacity=".85">
+              <path d="M0 0l150 150M0 30l142 142M0 60l112 112M0 90l82 82M0 120l52 52M30 0l120 120M60 0l90 90M90 0l60 60M120 0l30 30"/>
+              <path d="M150 0L0 150M150 30L8 172M150 60L38 172M150 90L68 172M150 120L98 172M120 0L0 120M90 0L0 90M60 0L0 60M30 0L0 30"/>
+            </g>
+            <rect x="52" y="104" width="46" height="34" fill="#C9A26B" stroke="#05070C" stroke-width="3"/>
+            <rect x="58" y="112" width="34" height="10" fill="#FFF8EC" stroke="#05070C" stroke-width="2"/>
+            <rect x="132" y="80" width="14" height="18" rx="3" fill="#FFD23F" stroke="#05070C" stroke-width="3"/>
+            <path d="M135 80v-6a4 4 0 0 1 8 0v6" fill="none" stroke="#05070C" stroke-width="3"/>
+            <rect x="18" y="-26" width="114" height="20" fill="#FFF8EC" stroke="#05070C" stroke-width="3"/>
+            <text x="75" y="-11" text-anchor="middle" font-family="Bangers, Impact, sans-serif" font-size="14" textLength="98" lengthAdjust="spacingAndGlyphs" fill="#120E18">EVIDENCE CAGE</text>
+          </g>
+          <!-- the shelves on the left -->
+          <g transform="translate(26 40)">
+            <rect x="0" y="0" width="10" height="196" fill="#4A5368" stroke="#05070C" stroke-width="3"/>
+            <rect x="170" y="0" width="10" height="196" fill="#4A5368" stroke="#05070C" stroke-width="3"/>
+            <g fill="#3A4258" stroke="#05070C" stroke-width="3"><rect x="0" y="58" width="180" height="9"/><rect x="0" y="122" width="180" height="9"/><rect x="0" y="186" width="180" height="9"/></g>
+            <g stroke="#05070C" stroke-width="3">
+              <rect x="16" y="20" width="58" height="38" fill="#C9A26B"/><rect x="80" y="26" width="44" height="32" fill="#B88F58"/><rect x="128" y="16" width="38" height="42" fill="#C9A26B"/>
+              <rect x="14" y="84" width="48" height="38" fill="#B88F58"/><rect x="66" y="80" width="62" height="42" fill="#C9A26B"/><rect x="132" y="92" width="34" height="30" fill="#B88F58"/>
+              <rect x="20" y="148" width="66" height="38" fill="#C9A26B"/><rect x="92" y="152" width="40" height="34" fill="#B88F58"/><rect x="136" y="146" width="30" height="40" fill="#C9A26B"/>
+            </g>
+            <g fill="#FFF8EC" stroke="#05070C" stroke-width="1.5"><rect x="24" y="32" width="42" height="9"/><rect x="74" y="92" width="46" height="9"/><rect x="28" y="160" width="50" height="9"/><rect x="20" y="96" width="36" height="8"/></g>
+            <g fill="#E8433A"><rect x="26" y="35" width="38" height="3"/><rect x="76" y="95" width="42" height="3"/><rect x="30" y="163" width="46" height="3"/></g>
+          </g>
+          <!-- the guard on the right, his torch sweeping -->
+          <path d="M520 128L300 92L300 196Z" fill="url(#beam)"/>
+          <g transform="translate(510 98)" stroke="#05070C" stroke-width="3" stroke-linejoin="round">
+            <path d="M-26 138l6-62h46l6 62z" fill="#1F2A44"/>
+            <path d="M-30 80q0-30 30-30t30 30v24h-60z" fill="#25335A"/>
+            <circle cx="0" cy="30" r="18" fill="#C9A884"/>
+            <path d="M-20 22q2-20 20-20t20 20z" fill="#152038"/><rect x="-24" y="18" width="48" height="7" rx="3" fill="#0B1020"/>
+            <path d="M-6 66l8 0 0 10-8 0z" fill="#FFD23F" stroke-width="2"/>
+            <path d="M-24 84l-14 28" fill="none" stroke-width="10" stroke-linecap="round"/><path d="M-24 84l-14 28" fill="none" stroke="#25335A" stroke-width="5" stroke-linecap="round"/>
+            <rect x="-48" y="104" width="22" height="10" rx="3" fill="#3A4258"/>
+          </g>
+          <!-- the thief in the goggles, bag over the shoulder -->
+          <g transform="translate(182 150)" stroke="#05070C" stroke-width="3" stroke-linejoin="round">
+            <ellipse cx="-34" cy="54" rx="34" ry="28" fill="#2A2238"/>
+            <path d="M-22 40q-6-18 6-22" fill="none" stroke="#2A2238" stroke-width="6"/>
+            <path d="M-20 86l8-46h44l10 46z" fill="#16141F"/>
+            <circle cx="10" cy="20" r="21" fill="#16141F"/>
+            <rect x="-4" y="12" width="34" height="13" rx="6" fill="#0B0F1A"/>
+            <circle cx="8" cy="18" r="6" fill="url(#nvg)" stroke-width="2"/><circle cx="24" cy="18" r="6" fill="url(#nvg)" stroke-width="2"/>
+          </g>
+          <!-- tape across the corner -->
+          <g transform="translate(-30 262) rotate(-8)">
+            <rect width="720" height="30" fill="#FFD23F" stroke="#05070C" stroke-width="3"/>
+            <text x="360" y="21" text-anchor="middle" font-family="Bangers, Impact, sans-serif" font-size="19" letter-spacing="3" fill="#120E18">EVIDENCE · DO NOT CROSS · EVIDENCE · DO NOT CROSS · EVIDENCE · DO NOT CROSS</text>
+          </g>
+          <rect width="640" height="300" fill="url(#dots)"/>
+        </svg>
+      </div>
+    </div>
+    <div class="col">
+      <div class="menu-card">
+        <p class="label">PICK YOUR FLOOR</p>
+        <div class="floors" id="floors"></div>
+        <button class="btn go" id="goBtn" type="button">🚨 BREAK IN</button>
+        <p class="best-line" id="bestLine"></p>
+      </div>
+    </div>
+  </section>
+  <header class="bar" id="menuBar">
+    <capra-lab-chip></capra-lab-chip>
+    <div class="bar-right">
+      <button class="round-btn" id="soundBtn" type="button" aria-label="Sound" aria-pressed="true"></button>
+      <button class="round-btn" id="helpBtn" type="button" aria-label="How to play">?</button>
+    </div>
+  </header>
+
+  <button class="round-btn quit" id="quitBtn" type="button" aria-label="Leave the break-in" hidden>✕</button>
+  <section class="rotate" id="rotate" hidden>
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="6" width="24" height="52" rx="5" fill="none" stroke="#FFD23F" stroke-width="4"/><circle cx="32" cy="50" r="2.5" fill="#FFD23F"/></svg>
+    <b>TURN YOUR PHONE</b>
+    <p>The break-in plays sideways: the floor plan on one side, the night vision on the other.</p>
+    <button class="btn alt" id="rotMenu" type="button">Back to the menu</button>
+  </section>
+
+  <!-- the final count -->
+  <section class="layer results" id="results" hidden>
+    <div class="res-body">
+      <div class="col">
+        <h2 class="total"><small id="resKind">EVIDENCE OUT</small><span id="resTotal"></span><em id="resPb" hidden>NEW BEST!</em></h2>
+        <div class="rows" id="resRows"></div>
+        <p class="best-line" id="resBest"></p>
+      </div>
+      <div class="col">
+        <div class="res-actions">
+          <button class="btn" id="againBtn" type="button">🚨 Break in again</button>
+          <button class="btn alt" id="menuBtn" type="button">Menu</button>
+        </div>
+        <p class="paid" id="resPaid"></p>
+        <div id="resShare"></div>
+      </div>
+    </div>
+  </section>
+</div>
+<div id="safe"></div>
+
+<div class="sheet" id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
+  <div class="sheet-card">
+    <h2 id="helpTitle">HOW TO BREAK IN</h2>
+    <ol>
+      <li><b>The job:</b> the precinct's evidence room, after hours. Three break-ins a game, a new floor each time and one more guard on shift.</li>
+      <li><b>Steer</b> with the stick on the left (or the arrow keys). Point it and you keep going: corners take themselves.</li>
+      <li><b>Two panels:</b> the floor plan is the only place you can see the whole room. The night vision beside it shows only what's in front of you. Glance between them.</li>
+      <li><b>Bag the evidence:</b> shelves, lockers, and the evidence cage, which needs the cage key from one of the shelves.</li>
+      <li><b>The floor plan</b> lights the real way out and marks the other three doors NO. Walk up to a door and you choose: OPEN IT or TURN BACK. The wrong door ends the game and you lose your bag.</li>
+      <li><b>Guards</b> see straight down a corridor. Get caught and you drop what's in your bag, then the next break-in starts. A torch coming your way whites out the goggles: read the plan.</li>
+      <li><b>Road flare</b> (the button on the right): blinds the nearest guard for six seconds. <b>Zip cuffs</b>: sneak up on a guard who hasn't seen you and cuff him, then wear his uniform for twelve seconds and walk right past the others.</li>
+      <li>Harder floors are bigger, faster and worth more. Whatever you get out the right door is your score.</li>
+    </ol>
+    <button class="btn" id="helpClose" type="button">Got it</button>
+  </div>
+</div>
+
+<script src="/lab/chip.js" defer></script>
+<script src="/lab/share.js" defer></script>
+<script src="/lab/wallet.js" type="module"></script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

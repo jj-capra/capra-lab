@@ -214,6 +214,16 @@ async function buildColorByNumbers() {
   console.log('built public/color-by-numbers/');
 }
 
+/* Heist Adrenaline: Mind Heist's old night-vision maze, moved over as a break-in at the precinct's evidence room
+   (Nov 28 2026). A page, the simulation and JC's theme; no server. */
+async function buildHeistAdrenaline() {
+  const game = path.join(ROOT, 'games', 'heist-adrenaline'), out = path.join(ROOT, 'public', 'heist-adrenaline');
+  await fs.rm(out, { recursive: true, force: true });
+  await fs.mkdir(out, { recursive: true });
+  for (const f of ['index.html', 'game.js', 'sim.mjs', 'theme.mp3']) await fs.copyFile(path.join(game, f), path.join(out, f));
+  console.log('built public/heist-adrenaline/');
+}
+
 await buildPrimalSurvival();
 await buildMindHeist();
 await buildParTeeTime();
@@ -229,3 +239,4 @@ await buildIrl();
 await buildSendIt();
 await buildColorByNumbers();
 await buildToughSleddin();
+await buildHeistAdrenaline();
