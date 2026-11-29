@@ -224,12 +224,12 @@ async function buildHeistAdrenaline() {
   console.log('built public/heist-adrenaline/');
 }
 
-/* Ball IQ: basketball IQ, offense and defense, animated plays and a 5-second clock (Nov 29 2026). No server. */
+/* Ball IQ: basketball and football IQ, offense and defense, animated plays and a 5-second clock (Nov 29 2026). No server. */
 async function buildBallIQ() {
   const game = path.join(ROOT, 'games', 'ball-iq'), out = path.join(ROOT, 'public', 'ball-iq');
   await fs.rm(out, { recursive: true, force: true });
   await fs.mkdir(out, { recursive: true });
-  for (const f of ['index.html', 'game.js', 'court.mjs', 'draw.js', 'plays.mjs']) await fs.copyFile(path.join(game, f), path.join(out, f));
+  for (const f of ['index.html', 'game.js', 'court.mjs', 'draw.js', 'plays.mjs', 'field.mjs', 'draw-football.js', 'football.mjs']) await fs.copyFile(path.join(game, f), path.join(out, f));
   console.log('built public/ball-iq/');
 }
 

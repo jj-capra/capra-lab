@@ -53,6 +53,18 @@
   .menu-body { flex: 1; display: grid; align-content: start; gap: 18px; padding: 6px max(16px, var(--sr)) calc(var(--sb) + 22px) max(16px, var(--sl)); }
   .logo { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
   .logo svg { flex: none; width: 64px; height: 64px; filter: drop-shadow(3px 4px 0 var(--shadow)); }
+  .logo .sp-name { display: block; margin-top: 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.18em; color: var(--yellow); }
+  /* the sport chooser */
+  .sports-body { flex: 1; display: grid; align-content: center; gap: 18px; padding: 8px max(16px, var(--sr)) calc(var(--sb) + 24px) max(16px, var(--sl)); }
+  .sports-body .ask { display: block; margin: 0; font-family: var(--display); font-weight: 400; font-size: 30px; letter-spacing: 0.05em; text-align: center; }
+  .sport-list { display: grid; gap: 14px; }
+  .sport { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 20px; border: 3px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: 5px 6px 0 var(--shadow); text-align: left; }
+  .sport:active { transform: translate(3px, 4px); box-shadow: 2px 2px 0 var(--shadow); }
+  .sport svg { flex: none; width: 76px; height: 76px; }
+  .sport b { display: block; font-family: var(--display); font-weight: 400; font-size: 38px; letter-spacing: 0.05em; line-height: 0.95; }
+  .sport small { display: block; margin-top: 4px; font-size: 13px; font-weight: 800; color: #6A5A7A; }
+  .sport small.prog { color: #1E8E4E; }
+  .sport.last { background: var(--yellow); }
   .logo h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(50px, 13vw, 76px); line-height: 0.86; letter-spacing: 0.04em; text-shadow: 3px 0 var(--orange), -3px 0 var(--blue); }
   .logo h1 em { font-style: normal; color: var(--yellow); }
   .tag { margin: 2px 0 0; font-size: 15px; font-weight: 700; line-height: 1.4; color: rgba(255, 248, 236, 0.85); }
@@ -78,6 +90,7 @@
   /* ---------- the board (court) ---------- */
   .board { position: relative; width: 100%; aspect-ratio: 104 / 73; border-radius: 16px; overflow: hidden; background: #241C33; border: 3px solid var(--ink); box-shadow: 4px 5px 0 var(--shadow); }
   .board.full { aspect-ratio: 90 / 52; }
+  .board.field { aspect-ratio: 554 / 400; }
   .board canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .board .replay { position: absolute; right: 8px; bottom: 8px; z-index: 2; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); font-size: 12px; font-weight: 800; letter-spacing: 0.06em; }
 
@@ -166,6 +179,8 @@
     .logo h1 { font-size: clamp(48px, 7vw, 84px); }
     .res-head .total { font-size: clamp(48px, 7.5vw, 88px); }
     .tab { font-size: 21px; white-space: nowrap; gap: 6px; }
+    .sport-list { grid-template-columns: 1fr 1fr; }
+    .sports-body { align-content: start; }
     .row-btns .btn { font-size: 15px; white-space: nowrap; padding: 8px 10px; min-height: 48px; }
     .lvl b { font-size: 21px; }
     .play-body, .learn-body { grid-template-columns: auto minmax(280px, 1fr); grid-template-rows: auto; column-gap: 18px; align-items: start; }
@@ -192,10 +207,26 @@
 <body>
 
 <!-- ============ MENU ============ -->
-<section class="screen" id="menu">
+<!-- ============ WHICH SPORT (JC: "ball IQ splits into asking which sport first") ============ -->
+<section class="screen" id="sports">
+  <header class="bar wrap">
+    <capra-lab-chip></capra-lab-chip>
+    <div class="bar-right"><button class="round-btn" id="helpBtn2" type="button" aria-label="How to play">?</button></div>
+  </header>
+  <div class="sports-body wrap">
+    <div class="logo" style="justify-content:center">
+      <h1>BALL <em>IQ</em></h1>
+    </div>
+    <p class="ask">WHICH SPORT?</p>
+    <div class="sport-list" id="sportList"></div>
+  </div>
+</section>
+
+<section class="screen" id="menu" hidden>
   <header class="bar wrap">
     <capra-lab-chip></capra-lab-chip>
     <div class="bar-right">
+      <button class="round-btn" id="switchBtn" type="button" aria-label="Switch sport">⇄</button>
       <button class="round-btn" id="soundBtn" type="button" aria-label="Sound"></button>
       <button class="round-btn" id="helpBtn" type="button" aria-label="How to play">?</button>
     </div>
@@ -203,10 +234,10 @@
   <div class="menu-body wrap">
     <div class="col">
       <div class="logo">
-        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="#F27B22" stroke="#120E18" stroke-width="4"/><path d="M4 32h56M32 4v56M12 12c10 8 10 32 0 40M52 12c-10 8-10 32 0 40" fill="none" stroke="#120E18" stroke-width="3.4"/><circle cx="23" cy="20" r="5" fill="#FFB27A" opacity=".55"/></svg>
-        <h1>BALL <em>IQ</em></h1>
+        <span id="logoArt"></span>
+        <div><h1>BALL <em>IQ</em></h1><span class="sp-name" id="sportName"></span></div>
       </div>
-      <p class="tag">Watch the play. Name it in 5 seconds. Every term is the real one coaches use, starting with the basics.</p>
+      <p class="tag" id="menuTag"></p>
       <div class="tabs" id="tabs" role="group" aria-label="Offense or defense">
         <button class="tab" type="button" data-track="o" aria-pressed="true">🏀 OFFENSE</button>
         <button class="tab" type="button" data-track="d" aria-pressed="false">🛡️ DEFENSE</button>
@@ -310,7 +341,7 @@
   <div class="sheet-card">
     <h2 id="helpTitle">How to play</h2>
     <ol>
-      <li>Pick <b>Offense</b> or <b>Defense</b> and start with level 1, The Basics.</li>
+      <li>Pick a sport, <b>basketball</b> or <b>football</b>, then <b>Offense</b> or <b>Defense</b>, and start with level 1, The Basics.</li>
       <li><b>Chalk Talk</b> teaches a level’s terms first: watch each one, read what it means.</li>
       <li>Then 8 plays. Watch the one circled. When the play stops, you have <b>5 seconds</b> to pick the right answer.</li>
       <li>Some plays freeze at the moment of the decision: pick the right read, then watch it play out.</li>
@@ -318,11 +349,11 @@
     </ol>
     <p class="label" style="color:#7A6A8A">THE MARKS ON THE COURT</p>
     <div class="key">
-      <svg viewBox="0 0 46 16"><circle cx="8" cy="8" r="6.5" fill="#FFD23F" stroke="#120E18" stroke-width="2"/><text x="8" y="11.5" font-size="9" font-weight="800" text-anchor="middle" fill="#120E18" font-family="Inter,sans-serif">2</text><circle cx="30" cy="8" r="6.5" fill="#E8433A" stroke="#120E18" stroke-width="2"/><text x="30" y="11" font-size="7" font-weight="800" text-anchor="middle" fill="#FFF8EC" font-family="Inter,sans-serif">X2</text></svg><span>Offense is numbered 1 to 5, defense X1 to X5</span>
+      <svg viewBox="0 0 46 16"><circle cx="8" cy="8" r="6.5" fill="#FFD23F" stroke="#120E18" stroke-width="2"/><text x="8" y="11.5" font-size="9" font-weight="800" text-anchor="middle" fill="#120E18" font-family="Inter,sans-serif">2</text><circle cx="30" cy="8" r="6.5" fill="#E8433A" stroke="#120E18" stroke-width="2"/><text x="30" y="11" font-size="7" font-weight="800" text-anchor="middle" fill="#FFF8EC" font-family="Inter,sans-serif">X2</text></svg><span>Offense yellow, defense red: in basketball numbered 1 to 5 and X1 to X5, in football lettered by position (QB, WR, LB, CB…)</span>
       <svg viewBox="0 0 46 16"><path d="M2 8h34" stroke="#120E18" stroke-width="2.6"/><path d="M44 8l-9 -5v10z" fill="#120E18"/></svg><span>A cut (moving without the ball)</span>
-      <svg viewBox="0 0 46 16"><path d="M2 8l4 -4 4 8 4 -8 4 8 4 -8 4 8 4 -8 4 4" fill="none" stroke="#120E18" stroke-width="2"/><path d="M44 8l-9 -5v10z" fill="#120E18"/></svg><span>A dribble</span>
+      <svg viewBox="0 0 46 16"><path d="M2 8l4 -4 4 8 4 -8 4 8 4 -8 4 8 4 -8 4 4" fill="none" stroke="#120E18" stroke-width="2"/><path d="M44 8l-9 -5v10z" fill="#120E18"/></svg><span>A dribble (basketball) or motion before the snap (football)</span>
       <svg viewBox="0 0 46 16"><path d="M2 8h32" stroke="#120E18" stroke-width="2" stroke-dasharray="5 3"/><path d="M44 8l-9 -5v10z" fill="#120E18"/></svg><span>A pass</span>
-      <svg viewBox="0 0 46 16"><path d="M2 8h34" stroke="#120E18" stroke-width="2.6"/><path d="M38 1v14" stroke="#120E18" stroke-width="4" stroke-linecap="round"/></svg><span>A screen</span>
+      <svg viewBox="0 0 46 16"><path d="M2 8h34" stroke="#120E18" stroke-width="2.6"/><path d="M38 1v14" stroke="#120E18" stroke-width="4" stroke-linecap="round"/></svg><span>A screen (basketball) or a block (football)</span>
       <svg viewBox="0 0 46 16"><path d="M2 8h32" stroke="#B8242B" stroke-width="2" stroke-dasharray="2 4"/><path d="M44 8l-8 -4.5v9z" fill="#B8242B"/></svg><span>A defender’s move</span>
     </div>
     <button class="btn" id="helpClose" type="button">Got it</button>

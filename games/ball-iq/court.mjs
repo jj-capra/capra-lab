@@ -47,12 +47,12 @@ const unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l]; };
 const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 export const V = { add, sub, mul, len, unit, lerp };
 const clampPt = (p, full) => [Math.max(-24.2, Math.min(24.2, p[0])), Math.max(0.6, Math.min(full ? 83.4 : 41.5, p[1]))];
-const ease = (s, kind) => kind === 'lin' ? s : kind === 'out' ? 1 - (1 - s) * (1 - s) : kind === 'in' ? s * s : 0.5 - 0.5 * Math.cos(Math.PI * s);
+export const ease = (s, kind) => kind === 'lin' ? s : kind === 'out' ? 1 - (1 - s) * (1 - s) : kind === 'in' ? s * s : 0.5 - 0.5 * Math.cos(Math.PI * s);
 
 export const isD = (id) => id[0] === 'x';
 
 // A smooth path through the points (Catmull-Rom), as a polyline with its running length.
-function pathOf(pts) {
+export function pathOf(pts) {
   let out = [pts[0]];
   if (pts.length > 2) {
     out = [];
@@ -70,7 +70,7 @@ function pathOf(pts) {
   for (let i = 1; i < out.length; i++) acc.push(acc[i - 1] + len(sub(out[i], out[i - 1])));
   return { pts: out, acc, total: acc[acc.length - 1] };
 }
-function along(path, s) {
+export function along(path, s) {
   if (path.total <= 0) return path.pts[path.pts.length - 1];
   const d = s * path.total;
   let i = 1; while (i < path.acc.length - 1 && path.acc[i] < d) i++;

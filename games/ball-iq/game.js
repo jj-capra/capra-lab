@@ -1,9 +1,13 @@
 // Ball IQ (Capra Lab, Nov 29 2026): watch the play, name it, five seconds on the clock.
-// The menu (two tracks, a ladder of levels), Chalk Talk (learn a level's terms), the quiz, the results and the
-// Playbook. The plays are in plays.mjs, the engine in court.mjs, the drawing in draw.js.
-import { TRACKS } from './plays.mjs';
+// First the sport (JC: "ball IQ splits into asking which sport first once both are built"), then its menu (two
+// tracks, a ladder of levels), Chalk Talk (learn a level's terms), the quiz, the results and the Playbook.
+// Basketball: plays.mjs, court.mjs, draw.js. Football: football.mjs, field.mjs, draw-football.js.
+import { TRACKS as HOOPS } from './plays.mjs';
+import { TRACKS as GRIDIRON } from './football.mjs';
 import { PlayRun } from './court.mjs';
+import { FieldRun } from './field.mjs';
 import { makeView, drawCourt, drawPlay } from './draw.js';
+import { makeFieldView, drawField, drawFieldPlay } from './draw-football.js';
 
 const $ = (id) => document.getElementById(id);
 const QUESTIONS = 8, PASS = 6, CLOCK = 5;
@@ -12,10 +16,25 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
 const player = () => { try { const p = JSON.parse(localStorage.getItem('capra-lab.profile') || 'null'); return p && p.handle ? p : null; } catch { return null; } };
-const progKey = () => `ball-iq.progress.${(player() || {}).handle || 'guest'}`;
-const progress = () => store.get(progKey(), { o: [], d: [] });
-const prefs = store.get('ball-iq.prefs', { sound: true, track: 'o' });
+const progKey = (sp = sport) => `${sp.prog}.${(player() || {}).handle || 'guest'}`;
+const progress = (sp = sport) => store.get(progKey(sp), { o: [], d: [] });
+const prefs = store.get('ball-iq.prefs', { sound: true, track: 'o', sport: 'b' });
 const savePrefs = () => store.set('ball-iq.prefs', prefs);
+// The two sports. Basketball keeps the keys it shipped with, so nobody's progress is lost.
+const BALL_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="#F27B22" stroke="#120E18" stroke-width="4"/><path d="M4 32h56M32 4v56M12 12c10 8 10 32 0 40M52 12c-10 8-10 32 0 40" fill="none" stroke="#120E18" stroke-width="3.4"/><circle cx="23" cy="20" r="5" fill="#FFB27A" opacity=".55"/></svg>';
+const FOOTBALL_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="32" rx="29" ry="18" transform="rotate(-35 32 32)" fill="#8A4A22" stroke="#120E18" stroke-width="4"/><g transform="rotate(-35 32 32)" stroke="#FFF8EC" stroke-width="3" stroke-linecap="round"><path d="M21 32h22"/><path d="M25 28v8M30 28v8M35 28v8M40 28v8"/><path d="M8 26c3 2 3 10 0 12M56 26c-3 2-3 10 0 12" stroke-width="2.4"/></g></svg>';
+const SPORTS = {
+  b: { key: 'b', name: 'Basketball', emoji: '🏀', art: BALL_SVG, tracks: HOOPS, Run: PlayRun, prog: 'ball-iq.progress', seen: '', ref: '',
+    tag: 'Watch the play. Name it in 5 seconds. Every term is the real one coaches use, starting with the basics.',
+    view: (box, run) => makeView(box, run.full), bg: (ctx, v) => drawCourt(ctx, v), draw: drawPlay, boxClass: (t) => (t.play.court === 'full' ? 'full' : '') },
+  f: { key: 'f', name: 'Football', emoji: '🏈', art: FOOTBALL_SVG, tracks: GRIDIRON, Run: FieldRun, prog: 'ball-iq.football', seen: 'f', ref: 'f',
+    tag: 'Watch the snap. Call the route, the run, the front or the coverage in 5 seconds, starting with the basics.',
+    view: (box) => makeFieldView(box), bg: (ctx, v, run) => drawField(ctx, v, run.spec.goal), draw: drawFieldPlay, boxClass: () => 'field' },
+};
+for (const sp of Object.values(SPORTS)) for (const tr of Object.values(sp.tracks)) for (const lv of tr.levels) for (const t of lv.terms) t.sport = sp.key;
+let sport = SPORTS[prefs.sport] || SPORTS.b;
+const TR = () => sport.tracks;
+const sk = (t, i) => sport.seen + t + i;
 const seen = store.get('ball-iq.seen', {});
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -23,7 +42,7 @@ const ALL = new URLSearchParams(location.search).has('all');
 const stars = (n) => n >= 8 ? 3 : n >= 7 ? 2 : n >= PASS ? 1 : 0;
 const starStr = (k) => '★'.repeat(k) + '☆'.repeat(3 - k);
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
-const levelOf = (t, i) => TRACKS[t].levels[i];
+const levelOf = (t, i) => TR()[t].levels[i];
 const unlocked = (t, i) => ALL || i === 0 || ((progress()[t] || [])[i - 1] || {}).stars >= 1;
 
 /* ======================================================================= the board: a court that plays a play */
@@ -40,8 +59,9 @@ class Board {
   }
   load(term, { mirror = false, calls = false, stopBeat = null, onStop = null } = {}) {
     this.term = term; this.mirror = mirror; this.calls = calls; this.watch = term.watch || [];
-    this.box.classList.toggle('full', term.play.court === 'full');
-    this.run = new PlayRun(term.play, { mirror });
+    this.sp = SPORTS[term.sport] || SPORTS.b;
+    this.box.classList.remove('full', 'field'); const cls = this.sp.boxClass(term); if (cls) this.box.classList.add(cls);
+    this.run = new this.sp.Run(term.play, { mirror });
     this.stopTime = stopBeat != null ? this.run.stopAt(stopBeat) : this.run.duration + 350;
     this.onStop = onStop; this.playing = true;
     this.fit();
@@ -60,9 +80,9 @@ class Board {
     const { ctx, run } = this; if (!run || !this.W) return;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.W, this.H); ctx.fillStyle = '#241C33'; ctx.fillRect(0, 0, this.W, this.H);
-    const v = makeView({ x: 0, y: 0, w: this.W, h: this.H }, run.full);
-    drawCourt(ctx, v);
-    drawPlay(ctx, v, run, { watch: this.watch, calls: this.calls, now: performance.now() });
+    const v = this.sp.view({ x: 0, y: 0, w: this.W, h: this.H }, run);
+    this.sp.bg(ctx, v, run);
+    this.sp.draw(ctx, v, run, { watch: this.watch, calls: this.calls, now: performance.now() });
   }
 }
 const board = new Board($('board'), $('boardBox'));
@@ -93,7 +113,7 @@ const SOUND_OFF = '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" fill="
 function paintSound() { $('soundBtn').innerHTML = prefs.sound ? SOUND_ON : SOUND_OFF; $('soundBtn').setAttribute('aria-pressed', String(prefs.sound)); }
 
 /* ======================================================================= screens */
-const SCREENS = ['menu', 'learn', 'play', 'results', 'book'];
+const SCREENS = ['sports', 'menu', 'learn', 'play', 'results', 'book'];
 function show(id) {
   for (const s of SCREENS) $(s).hidden = s !== id;
   active = id === 'play' ? board : id === 'learn' ? learnBoard : null;
@@ -102,8 +122,10 @@ function show(id) {
 
 // ---- the menu
 function paintMenu() {
-  const t = prefs.track, tr = TRACKS[t], prog = progress()[t] || [];
+  const t = prefs.track, tr = TR()[t], prog = progress()[t] || [];
+  $('logoArt').innerHTML = sport.art; $('menuTag').textContent = sport.tag; $('sportName').textContent = sport.name.toUpperCase();
   document.querySelectorAll('#tabs .tab').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.track === t)));
+  document.querySelector('#tabs [data-track="o"]').textContent = `${sport.emoji} OFFENSE`;
   $('ladderLabel').textContent = `${tr.name.toUpperCase()} · PICK A LEVEL`;
   let nextSet = false;
   $('ladder').innerHTML = tr.levels.map((lv, i) => {
@@ -120,7 +142,7 @@ function paintMenu() {
       if (e.target.closest('[data-learn]')) return;
       const i = +el.dataset.i;
       if (!unlocked(t, i)) { $('menuNote').textContent = `Clear level ${i} first: get ${PASS} of ${QUESTIONS} right.`; return; }
-      if (!seen[t + i]) openLearn(t, i, true); else startLevel(t, i);
+      if (!seen[sk(t, i)]) openLearn(t, i, true); else startLevel(t, i);
     };
     el.addEventListener('click', go);
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } });
@@ -135,9 +157,9 @@ function openLearn(track, level, thenPlay, single = null) {
   const lv = levelOf(track, level);
   learn = { track, level, thenPlay, terms: single ? [single] : lv.terms, i: 0, from: single ? 'book' : 'menu' };
   $('learnTitle').textContent = single ? single.name.toUpperCase() : `CHALK TALK · ${lv.name.toUpperCase()}`;
-  $('learnSub').textContent = `${TRACKS[track].name.toUpperCase()} ${level + 1}${single ? ' · ' + lv.name.toUpperCase() : ' · LEARN THE TERMS'}`;
+  $('learnSub').textContent = `${sport.name.toUpperCase()} · ${TR()[track].name.toUpperCase()} ${level + 1}${single ? ' · ' + lv.name.toUpperCase() : ' · LEARN THE TERMS'}`;
   show('learn');
-  if (!single) { seen[track + level] = true; store.set('ball-iq.seen', seen); }
+  if (!single) { seen[sk(track, level)] = true; store.set('ball-iq.seen', seen); }
   paintLearn();
 }
 function paintLearn() {
@@ -181,7 +203,7 @@ function makeQuestions(track, level) {
 function startLevel(track, level) {
   const lv = levelOf(track, level);
   game = { track, level, lv, qs: makeQuestions(track, level), i: -1, score: 0, log: [], runId: `${track}${level}-${Date.now().toString(36)}` };
-  $('playLevel').textContent = `${TRACKS[track].name.toUpperCase()} ${level + 1} · ${lv.name.toUpperCase()}`;
+  $('playLevel').textContent = `${sport.emoji} ${TR()[track].name.toUpperCase()} ${level + 1} · ${lv.name.toUpperCase()}`;
   $('playScore').textContent = '0';
   show('play');
   nextQuestion();
@@ -193,7 +215,8 @@ function nextQuestion() {
   const q = game.qs[game.i];
   state = 'watch';
   $('playCount').textContent = `PLAY ${game.i + 1} OF ${game.qs.length}`;
-  const who = (q.term.watch || []).map((id) => id[0] === 'x' ? 'X' + id.slice(1) : '①②③④⑤'[+id - 1]).join(' and ');
+  const w = q.term.watch || [];
+  const who = sport.key === 'f' ? (w.length ? `the circled player${w.length > 1 ? 's' : ''}` : '') : w.map((id) => id[0] === 'x' ? 'X' + id.slice(1) : '①②③④⑤'[+id - 1]).join(' and ');
   $('prompt').innerHTML = q.read ? `<span><span class="watch">Watch${who ? ' ' + esc(who) : ''}. The play will freeze: what’s the right read?</span></span>` : `<span>${esc(q.term.q)}</span>`;
   $('choices').className = 'choices wait';
   $('choices').innerHTML = q.opts.map((o) => `<button class="choice" type="button">${esc(o)}</button>`).join('');
@@ -264,11 +287,11 @@ function finish() {
   prog[track][level] = { stars: Math.max(before.stars || 0, k), best: Math.max(before.best || 0, score), plays: (before.plays || 0) + 1 };
   store.set(progKey(), prog);
   show('results');
-  $('resLevel').textContent = `${TRACKS[track].name.toUpperCase()} ${level + 1} · ${lv.name.toUpperCase()}`;
+  $('resLevel').textContent = `${sport.name.toUpperCase()} · ${TR()[track].name.toUpperCase()} ${level + 1} · ${lv.name.toUpperCase()}`;
   $('resScore').textContent = `${fmt(score)} pts`;
   $('resRight').textContent = `${right} of ${log.length} right${pb && before.best ? ' · new best!' : ''}`;
   $('resStars').textContent = starStr(k);
-  const hasNext = level + 1 < TRACKS[track].levels.length;
+  const hasNext = level + 1 < TR()[track].levels.length;
   const note = $('resNote');
   if (k >= 1) { note.className = 'pill'; note.textContent = right === log.length ? 'PERFECT LEVEL!' : !wasClear && hasNext ? `LEVEL ${level + 2} UNLOCKED` : 'LEVEL CLEARED'; }
   else { note.className = 'pill miss'; note.textContent = `GET ${PASS} OF ${QUESTIONS} TO CLEAR IT`; }
@@ -279,22 +302,37 @@ function finish() {
   // the lab wallet: amber for a level, a shard the first time a level goes perfect
   if (window.CapraWallet) {
     CapraWallet.earn('ball-iq', 'level', game.runId);
-    if (right === log.length) CapraWallet.earn('ball-iq', 'perfect', `${track}${level}`);
+    if (right === log.length) CapraWallet.earn('ball-iq', 'perfect', `${sport.ref}${track}${level}`);
   }
   // the results text, the same card in every Capra Lab game
   const box = $('resShare'); box.innerHTML = '';
   if (window.CapraShare) {
     const grid = log.map((l) => l.out === 'right' ? (l.fast ? '⚡' : '🟩') : l.out === 'time' ? '⬛' : '🟥').join('');
-    const text = CapraShare.text({ emoji: '🏀', game: 'Ball IQ', sub: `${TRACKS[track].name} ${level + 1}: ${lv.name}`,
+    const text = CapraShare.text({ emoji: sport.emoji, game: 'Ball IQ', sub: `${sport.name} · ${TR()[track].name} ${level + 1}: ${lv.name}`,
       lines: [`${right} of ${log.length} right · ${fmt(score)} pts${pb && before.best ? ' 👑 new best' : ''}`, k ? `${starStr(k)} ${right === log.length ? 'perfect level' : 'level cleared'}` : null].filter(Boolean), grid: [grid] });
     box.innerHTML = '<lab-text-share></lab-text-share>';
-    box.firstChild.set({ emoji: '🏀', title: 'Ball IQ', text, url: `${location.origin}/ball-iq/` });
+    box.firstChild.set({ emoji: sport.emoji, title: 'Ball IQ', text, url: `${location.origin}/ball-iq/` });
   }
+}
+
+// ---- which sport: the first question every time Ball IQ opens
+function paintSports() {
+  $('sportList').innerHTML = Object.values(SPORTS).map((sp) => {
+    const prog = progress(sp), levels = Object.values(sp.tracks).reduce((n, tr) => n + tr.levels.length, 0);
+    const clear = ['o', 'd'].reduce((n, t) => n + (prog[t] || []).filter((p) => p && p.stars >= 1).length, 0);
+    const terms = Object.values(sp.tracks).reduce((n, tr) => n + tr.levels.reduce((m, lv) => m + lv.terms.length, 0), 0);
+    return `<button class="sport${sp === sport ? ' last' : ''}" type="button" data-sport="${sp.key}">${sp.art}<span><b>${sp.name.toUpperCase()}</b><small>${terms} terms · offense and defense</small><small class="prog">${clear ? `${clear} of ${levels} levels cleared` : 'Start with The Basics'}</small></span></button>`;
+  }).join('');
+  $('sportList').querySelectorAll('.sport').forEach((b) => { b.onclick = () => pickSport(b.dataset.sport); });
+}
+function pickSport(k) {
+  sport = SPORTS[k] || SPORTS.b; prefs.sport = sport.key; savePrefs();
+  show('menu'); paintMenu();
 }
 
 // ---- the Playbook
 function paintBook() {
-  $('bookList').innerHTML = Object.entries(TRACKS).map(([t, tr]) => tr.levels.map((lv, i) => `<div class="book-lv"><h3>${tr.icon} ${esc(tr.name.toUpperCase())} ${i + 1} · ${esc(lv.name.toUpperCase())}</h3><div class="terms">${lv.terms.map((term, k) => `<button class="term" type="button" data-t="${t}" data-l="${i}" data-k="${k}">${esc(term.name)}</button>`).join('')}</div></div>`).join('')).join('');
+  $('bookList').innerHTML = Object.entries(TR()).map(([t, tr]) => tr.levels.map((lv, i) => `<div class="book-lv"><h3>${tr.icon} ${esc(tr.name.toUpperCase())} ${i + 1} · ${esc(lv.name.toUpperCase())}</h3><div class="terms">${lv.terms.map((term, k) => `<button class="term" type="button" data-t="${t}" data-l="${i}" data-k="${k}">${esc(term.name)}</button>`).join('')}</div></div>`).join('')).join('');
   $('bookList').querySelectorAll('.term').forEach((b) => { b.onclick = () => openLearn(b.dataset.t, +b.dataset.l, false, levelOf(b.dataset.t, +b.dataset.l).terms[+b.dataset.k]); });
 }
 
@@ -304,6 +342,7 @@ $('bookBtn').onclick = () => { paintBook(); show('book'); };
 $('bookBack').onclick = () => { show('menu'); paintMenu(); };
 $('keyBtn').onclick = () => { $('help').hidden = false; $('help').querySelector('.key').scrollIntoView({ block: 'center' }); };
 $('helpBtn').onclick = () => { $('help').hidden = false; };
+$('helpBtn2').onclick = () => { $('help').hidden = false; };
 $('helpClose').onclick = () => { $('help').hidden = true; };
 $('soundBtn').onclick = () => { prefs.sound = !prefs.sound; savePrefs(); paintSound(); if (prefs.sound) SFX.go(); };
 $('learnBack').onclick = () => { if (learn && learn.from === 'book') { show('book'); } else { show('menu'); paintMenu(); } };
@@ -316,7 +355,8 @@ $('nextBtn').onclick = () => { if (state === 'reveal') nextQuestion(); };
 $('replayBtn').onclick = () => { $('replayBtn').hidden = true; board.calls = true; board.replay(() => { $('replayBtn').hidden = false; }); };
 $('resAgain').onclick = () => startLevel(game.track, game.level);
 $('resMenu').onclick = () => { show('menu'); paintMenu(); };
-$('resNext').onclick = () => { const t = game.track, i = game.level + 1; if (!seen[t + i]) openLearn(t, i, true); else startLevel(t, i); };
+$('resNext').onclick = () => { const t = game.track, i = game.level + 1; if (!seen[sk(t, i)]) openLearn(t, i, true); else startLevel(t, i); };
+$('switchBtn').onclick = () => { paintSports(); show('sports'); };
 document.addEventListener('keydown', (e) => {
   if (state === 'answer' && /^[1-4]$/.test(e.key)) { const b = $('choices').children[+e.key - 1]; if (b) b.click(); }
   if (state === 'reveal' && e.key === 'Enter') $('nextBtn').click();
@@ -330,10 +370,10 @@ function frame(now) {
 }
 
 // test hooks
-window.__ballIQ = { TRACKS, board, learnBoard, game: () => game, state: () => state, startLevel, openLearn, answer, finish: () => finish(), show };
+window.__ballIQ = { SPORTS, TRACKS: HOOPS, sport: () => sport, pickSport: (k) => pickSport(k), board, learnBoard, game: () => game, state: () => state, startLevel, openLearn, answer, finish: () => finish(), show };
 
 if (document.fonts && document.fonts.load) document.fonts.load('20px Bangers').catch(() => {});
 paintSound();
-paintMenu();
-show('menu');
+paintSports();
+show('sports');
 requestAnimationFrame(frame);

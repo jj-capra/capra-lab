@@ -1,9 +1,14 @@
 # Ball IQ
 
-Basketball IQ, native in Capra Lab at **capra-lab.netlify.app/ball-iq/** (JC, Nov 29 2026: "I would like to create
+Basketball and football IQ, native in Capra Lab at **capra-lab.netlify.app/ball-iq/** (JC, Nov 29 2026: "I would like to create
 a game that increases basketball IQ. For offense and defense with throw the users animated scenarios and has a
 5-second countdown for them to pick the correct option. Use all official terms and start with the basics. Like what
 is a cut, what is a press, etc. call it Ball IQ"). Public (not a JJ Brew). No server.
+
+Football came the same day (JC: "Okay. Now make one for football. So ball IQ splits into asking which sport first
+once both are built"): Ball IQ now opens on WHICH SPORT? (Basketball or Football, the last one played highlighted),
+then that sport's menu; ⇄ on the menu goes back to the choice. Everything below holds for both sports; football's
+own files are at the end.
 
 ## Rules
 
@@ -59,3 +64,29 @@ it in Chalk Talk (the Playbook opens any term). Plays are mirrored at random, so
 - Test hook: `window.__ballIQ`.
 - Not on the daily boards yet. A daily (the same eight plays for everyone, most points then fastest) would need its
   board, a post through `CapraDaily.start/finish` and trophy art.
+
+## Football
+
+- `field.mjs`: the field and its engine (pure, run by the test). Yards: x across (a high school field, 53 1/3 wide),
+  y downfield from the line of scrimmage, the offense below it attacking up. Offense ids `qb rb fb te t2 w1..w4` and
+  the line `c lg rg lt rt`; defense ids in `DEF` (`de1 dt1 dt2 de2 nt wlb mlb slb ilb1 ilb2 olb1 olb2 cb1 cb2 nb db
+  fs ss d1 d2`), lettered on the field by `LABEL`. Nobody moves until a beat's `snap: true` (the center's snap to the
+  QB); then a defender's job (`dm` in the play, or `job` on a beat) runs: `'rush'` pushes the pocket (a sack is
+  scripted with `k: 'blitz'`), `'pursue'` flows to the ball, `'man:w2'` covers a man, `'spy'` mirrors the QB, `[x, y]`
+  drops to a zone and leans toward whoever comes into it. A job for a player the play doesn't have is skipped (the
+  presets are shared). Routes are straight legs with sharp cuts (`round: true` for a curving run). `trailAuto` draws
+  every coverage defender's drop, so the shell shows (Cover 2's two deep halves, Cover 3's thirds).
+- `draw-football.js`: the field (turf stripes, yard lines and numbers with the ball on the offense's 40, the high
+  school hashes, a blue line of scrimmage and a yellow line to gain; `goal: n` puts the ball n yards out with the end
+  zone showing), the players (offense yellow, defense red, the center a square; `hide: 'o' | 'd'` drops one side's
+  letters for the position questions) and a football. The marks are draw.js's: a route solid, motion zigzag, a pass
+  dashed, a block a T, a defender's move red dots, a blitz solid red.
+- `football.mjs`: the playbook. Offense: The Basics (snap, handoff, forward pass, route, block, scramble), Positions,
+  Routes (the route tree), Run Plays, Formations, Pass Plays, Reads (zone read, RPO, hot route, check-down, speed
+  option). Defense: The Basics (tackle, blitz, sack, interception, man and zone coverage), Positions, Fronts, Coverages
+  (Cover 0–4, Tampa 2), Gaps & the Edge, Pressure, Coverage Technique. Builders: `pass({ cast, dm, routes, to, at,
+  snapM, after })` and `run({ cast, dm, path, blocks, hand, ... })`; casts from `IF`, `GUN`, `ACE`, `PISTOL`, `EMPTY`,
+  `TRIPS` and `D43`, `NICK`, `D34`, `DIME`, `GOAL`; coverages in `COV`. Every play is 11 on 11 (the test counts).
+- Progress: football keeps its own (`ball-iq.football.<handle>`, Chalk Talks seen as `f<track><level>`); basketball
+  kept the keys it shipped with. The perfect-level shard's ref is `f<track><level>` for football. The results text says
+  the sport: `🏈 Ball IQ · Football · Offense 3: Routes`.

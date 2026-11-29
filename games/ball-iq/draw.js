@@ -91,11 +91,12 @@ function lastDir(pts) {
   for (let i = pts.length - 2; i >= 0; i--) { const d = [b[0] - pts[i][0], b[1] - pts[i][1]]; if (Math.hypot(d[0], d[1]) > 4) return V.unit(d); }
   return null;
 }
-function drawTrail(ctx, v, tr, run) {
+export function drawTrail(ctx, v, tr, run) {
   const s = v.s, P = (p) => v.P(p[0], p[1]);
   let pts = tr.pts.map(P);
   const w = Math.max(2, s * 0.26);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (tr.pkind === 'snap') return;   // the snap is too short to draw
   if (tr.kind === 'pass' || tr.kind === 'reb' || tr.kind === 'shot') {
     const end = tr.end || (tr.flight ? tr.flight.pos : tr.pts[0]);
     const a = P(tr.pts[0]), b = P(end);
@@ -103,7 +104,7 @@ function drawTrail(ctx, v, tr, run) {
     ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.6, s * 0.2);
     ctx.setLineDash(tr.kind === 'reb' ? [2, 5] : [s * 0.9, s * 0.6]);
     ctx.beginPath(); ctx.moveTo(a[0], a[1]);
-    if (tr.pkind === 'lob' || tr.kind === 'shot') { // a lob bows out to show it went up and over
+    if (tr.pkind === 'lob' || tr.pkind === 'throw' || tr.kind === 'shot') { // a lob bows out to show it went up and over
       const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d = V.unit([b[0] - a[0], b[1] - a[1]]), bow = Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.18;
       ctx.quadraticCurveTo(m[0] - d[1] * bow, m[1] + d[0] * bow, b[0], b[1]);
     } else ctx.lineTo(b[0], b[1]);
@@ -114,8 +115,8 @@ function drawTrail(ctx, v, tr, run) {
   }
   if (pts.length < 2) { if (tr.bar) drawBar(ctx, v, tr); return; }
   const color = tr.d ? DRED : INK;
-  ctx.strokeStyle = color; ctx.lineWidth = tr.d ? Math.max(1.6, s * 0.2) : w;
-  if (tr.kind === 'dribble') {
+  ctx.strokeStyle = color; ctx.lineWidth = tr.d ? Math.max(1.6, s * (tr.kind === 'blitz' ? 0.26 : 0.2)) : tr.kind === 'carry' ? w * 1.35 : w;
+  if (tr.kind === 'dribble' || tr.kind === 'motion') {   // a dribble, or a football player's motion before the snap
     // a zigzag along the path
     ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
     let acc = 0, side = 1; const step = Math.max(5, s * 0.9);
@@ -127,22 +128,22 @@ function drawTrail(ctx, v, tr, run) {
     }
     ctx.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]); ctx.stroke();
   } else {
-    if (tr.d) ctx.setLineDash([2, 4]);
+    if (tr.d && tr.kind !== 'blitz') ctx.setLineDash([2, 4]);
     ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const p of pts) ctx.lineTo(p[0], p[1]); ctx.stroke(); ctx.setLineDash([]);
   }
   const d = lastDir(pts), end = pts[pts.length - 1];
-  if (tr.kind === 'screen') { if (tr.bar) drawBar(ctx, v, tr); }
+  if (tr.kind === 'screen' || tr.kind === 'block') { if (tr.bar) drawBar(ctx, v, tr); }
   else if (d && Math.hypot(end[0] - pts[0][0], end[1] - pts[0][1]) > s * 2) arrowHead(ctx, [end[0] - d[0] * s * 1.7, end[1] - d[1] * s * 1.7], d, Math.max(5, s * (tr.d ? 0.5 : 0.62)), color);
 }
 function drawBar(ctx, v, tr) {
   // the screen: a bar across the screener, square to the man he's screening
-  const at = tr.bar.at, dir = tr.bar.dir, per = [-dir[1], dir[0]];
-  const a = v.P(at[0] + per[0] * 1.8 + dir[0] * 1.6, at[1] + per[1] * 1.8 + dir[1] * 1.6), b = v.P(at[0] - per[0] * 1.8 + dir[0] * 1.6, at[1] - per[1] * 1.8 + dir[1] * 1.6);
+  const at = tr.bar.at, dir = tr.bar.dir, per = [-dir[1], dir[0]], k = tr.barK || 1;
+  const a = v.P(at[0] + (per[0] * 1.8 + dir[0] * 1.6) * k, at[1] + (per[1] * 1.8 + dir[1] * 1.6) * k), b = v.P(at[0] + (-per[0] * 1.8 + dir[0] * 1.6) * k, at[1] + (-per[1] * 1.8 + dir[1] * 1.6) * k);
   ctx.strokeStyle = INK; ctx.lineWidth = Math.max(3, v.s * 0.42); ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
 }
 
-function bubble(ctx, x, y, text, fs, color) {
+export function bubble(ctx, x, y, text, fs, color) {
   ctx.font = `${fs}px ${DISPLAY}`;
   const w = ctx.measureText(text).width + fs * 0.9, h = fs * 1.35;
   const bx = Math.round(x - w / 2), by = Math.round(y - h);
