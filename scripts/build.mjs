@@ -233,6 +233,16 @@ async function buildBallIQ() {
   console.log('built public/ball-iq/');
 }
 
+/* Sketchy: the party drawing game (Nov 29 2026). The page and the shared rules; the sayings stay with the server. */
+async function buildSketchy() {
+  const game = path.join(ROOT, 'games', 'sketchy'), out = path.join(ROOT, 'public', 'sketchy');
+  await fs.rm(out, { recursive: true, force: true });
+  await fs.mkdir(path.join(out, 'shared'), { recursive: true });
+  for (const f of ['index.html', 'game.js']) await fs.copyFile(path.join(game, f), path.join(out, f));
+  await fs.copyFile(path.join(game, 'shared', 'rules.mjs'), path.join(out, 'shared', 'rules.mjs'));
+  console.log('built public/sketchy/');
+}
+
 await buildPrimalSurvival();
 await buildMindHeist();
 await buildParTeeTime();
@@ -250,3 +260,4 @@ await buildColorByNumbers();
 await buildToughSleddin();
 await buildHeistAdrenaline();
 await buildBallIQ();
+await buildSketchy();

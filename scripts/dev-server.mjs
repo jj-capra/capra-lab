@@ -19,6 +19,7 @@ import { createApi as classifiedApi } from '../games/classified/server/api.js';
 import { memoryStore as classifiedMemory } from '../games/classified/server/store.js';
 import { loadContent as classifiedContent } from '../games/classified/server/content.mjs';
 import { createApi as noCapApi } from '../games/no-cap/server/api.js';
+import { createApi as sketchyApi } from '../games/sketchy/server/api.js';
 import { memoryStore as noCapMemory } from '../games/no-cap/server/store.js';
 import { loadDecks as noCapDecks } from '../games/no-cap/server/load.mjs';
 import { createApi as screensaverApi } from '../games/screensaver/server/api.js';
@@ -85,6 +86,9 @@ const classified = classifiedApi({ store: classifiedMemory(), content: classifie
 let noCapOffset = 0;
 const noCap = noCapApi({ store: noCapMemory(), decks: noCapDecks(path.join(ROOT, '..', 'games', 'no-cap')), role: (handle) => crew.role(handle), clock: () => Date.now() + noCapOffset, cards, daily,
   verify: async (name, code) => { const p = await profiles.verify(name, code); return p ? { name: p.name, handle: p.handle } : null; } });
+
+// Sketchy's rooms (memory only, like the other party games locally)
+const sketchy = sketchyApi({ store: noCapMemory() });
 
 const screensaver = screensaverApi({ store: screensaverMemory(), role: (handle) => crew.role(handle), cards, wallet,
   verify: async (name, code) => { const p = await profiles.verify(name, code); return p ? { name: p.name, handle: p.handle } : null; } });
@@ -153,6 +157,7 @@ http.createServer(async (req, res) => {
   if (url.pathname.startsWith('/goat-getaway/api/')) return toFunction(req, res, (r) => goat.handle(r));
   if (url.pathname.startsWith('/classified/api/')) return toFunction(req, res, (r) => classified.handle(r));
   if (url.pathname.startsWith('/no-cap/api/')) return toFunction(req, res, (r) => noCap.handle(r));
+  if (url.pathname.startsWith('/sketchy/api/')) return toFunction(req, res, (r) => sketchy.handle(r));
   if (url.pathname.startsWith('/screensaver/api/')) return toFunction(req, res, (r) => screensaver.handle(r));
   if (url.pathname.startsWith('/par-tee-time/api/')) return toFunction(req, res, (r) => parTee.handle(r));
   if (url.pathname === '/api/cards/__clock') {

@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="/lab/fill.js"></script>
+<title>Sketchy · Capra Lab</title>
+<meta name="description" content="Everybody draws one word of a saying on their phone. Nobody knows the whole thing. The guesser watches the drawings show up one by one and has to figure it out. A Capra Lab party game.">
+<meta name="theme-color" content="#16141F">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Capra Lab">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #120E18; --night: #16141F; --panel: #221B2E; --panel-2: #2C2340; --paper: #FFF8EC;
+    --yellow: #FFD23F; --pink: #FF5FA2; --cyan: #29D3F0; --right: #5BE38A; --wrong: #FF5A5A; --shadow: #05030A;
+    --display: Bangers, Impact, "Arial Narrow Bold", system-ui, sans-serif;
+    --sl: env(safe-area-inset-left); --sr: env(safe-area-inset-right); --st: env(safe-area-inset-top); --sb: env(safe-area-inset-bottom);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  html, body { height: 100%; }
+  body { margin: 0; background-color: var(--night); color: var(--paper); background-image: radial-gradient(rgba(255, 248, 236, 0.07) 1px, transparent 1.6px); background-size: 9px 9px;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .screen { min-height: 100vh; min-height: var(--lab-h, 100dvh); display: flex; flex-direction: column; }
+  .wrap { width: 100%; max-width: 620px; margin: 0 auto; }
+  .col { display: contents; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(var(--st) + 10px) max(16px, var(--sr)) 6px max(16px, var(--sl)); }
+  .bar-right { display: flex; align-items: center; gap: 8px; flex: none; }
+  .round-btn { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 2px solid var(--shadow); padding: 0; font-family: var(--display); font-size: 22px; line-height: 1; }
+  .body { flex: 1; display: grid; align-content: start; gap: 16px; padding: 6px max(16px, var(--sr)) calc(var(--sb) + 22px) max(16px, var(--sl)); }
+  .label { margin: 0 0 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.16em; color: rgba(255, 248, 236, 0.7); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; padding: 10px 22px; border-radius: 16px; background: var(--yellow); color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 5px 0 var(--shadow); font-size: 18px; font-weight: 800; }
+  .btn:active { transform: translate(3px, 4px); box-shadow: 1px 1px 0 var(--shadow); }
+  .btn:disabled { opacity: 0.45; pointer-events: none; }
+  .btn.alt { background: var(--panel); color: var(--paper); border-color: var(--shadow); }
+  .btn.big { min-height: 64px; font-family: var(--display); font-weight: 400; font-size: 28px; letter-spacing: 0.05em; }
+  .btn.good { background: var(--right); } .btn.bad { background: var(--wrong); color: var(--paper); }
+  .note { margin: 0; font-size: 14px; font-weight: 700; color: rgba(255, 248, 236, 0.7); line-height: 1.4; }
+  .err { margin: 0; font-size: 14px; font-weight: 800; color: var(--wrong); min-height: 1em; }
+  .field { display: grid; gap: 6px; }
+  .field input { min-height: 54px; padding: 0 16px; border-radius: 14px; border: 3px solid var(--ink); background: var(--paper); color: var(--ink); font-size: 20px; font-weight: 800; }
+  .field input.code { font-family: var(--display); font-size: 34px; letter-spacing: 0.3em; text-transform: uppercase; text-align: center; }
+
+  /* the logo: a pencil scribbling the name */
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo svg { flex: none; width: 70px; height: 70px; filter: drop-shadow(3px 4px 0 var(--shadow)); }
+  .logo h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(56px, 15vw, 88px); line-height: 0.86; letter-spacing: 0.04em; text-shadow: 3px 0 var(--pink), -3px 0 var(--cyan); transform: rotate(-3deg); }
+  .tag { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.45; color: rgba(255, 248, 236, 0.88); }
+  .choice-row { display: grid; gap: 12px; }
+  .bigchoice { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 20px; border: 3px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: 5px 6px 0 var(--shadow); text-align: left; }
+  .bigchoice i { font-style: normal; font-size: 40px; }
+  .bigchoice b { display: block; font-family: var(--display); font-weight: 400; font-size: 30px; letter-spacing: 0.05em; line-height: 1; }
+  .bigchoice small { display: block; margin-top: 3px; font-size: 13px; font-weight: 800; color: #6A5A7A; }
+  .bigchoice.hostc { background: var(--yellow); }
+  .steps { margin: 0; padding-left: 22px; display: grid; gap: 7px; font-size: 15px; font-weight: 600; line-height: 1.4; color: rgba(255, 248, 236, 0.85); }
+
+  /* decks */
+  .decks { display: grid; gap: 9px; }
+  .deck { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; padding: 11px 14px; border-radius: 16px; border: 2px solid var(--shadow); background: var(--panel); text-align: left; }
+  .deck i { font-style: normal; font-size: 28px; }
+  .deck b { display: block; font-family: var(--display); font-weight: 400; font-size: 22px; letter-spacing: 0.04em; }
+  .deck span { font-size: 13px; font-weight: 700; color: rgba(255, 248, 236, 0.7); }
+  .deck[aria-pressed="true"] { background: var(--yellow); color: var(--ink); border-color: var(--ink); box-shadow: 3px 4px 0 var(--shadow); }
+  .deck[aria-pressed="true"] span { color: #5A4A2A; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg button { min-height: 48px; border-radius: 14px; border: 2px solid var(--shadow); background: var(--panel); font-weight: 800; }
+  .seg button[aria-pressed="true"] { background: var(--yellow); color: var(--ink); border-color: var(--ink); }
+
+  /* ======== the shared screen ======== */
+  #screen .body { max-width: 1400px; }
+  .scr-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .roomchip { padding: 6px 14px; border-radius: 12px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); font-family: var(--display); font-size: 26px; letter-spacing: 0.18em; }
+  .scr-title { flex: 1; min-width: 0; font-family: var(--display); font-size: clamp(26px, 3.4vw, 44px); letter-spacing: 0.04em; line-height: 1; }
+  .scr-title small { display: block; font-family: Inter, sans-serif; font-size: 13px; font-weight: 800; letter-spacing: 0.14em; color: var(--yellow); margin-bottom: 4px; }
+  .joinbig { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 18px; border-radius: 22px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 6px 7px 0 var(--shadow); }
+  .joinbig .url { font-size: clamp(16px, 2.2vw, 24px); font-weight: 800; word-break: break-all; }
+  .joinbig .code { font-family: var(--display); font-size: clamp(72px, 13vw, 150px); letter-spacing: 0.22em; line-height: 0.9; padding-left: 0.22em; }
+  .people { display: flex; flex-wrap: wrap; gap: 10px; }
+  .who { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px 7px 7px; border-radius: 999px; background: var(--panel); border: 2px solid var(--shadow); font-weight: 800; font-size: 16px; }
+  .who .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 18px; color: var(--ink); border: 2px solid var(--ink); }
+  .who.done { background: #1D3B2A; border-color: var(--right); }
+  .who.guess { background: var(--yellow); color: var(--ink); border-color: var(--ink); }
+  .who .x { margin-left: 2px; background: none; border: 0; color: rgba(255, 248, 236, 0.5); font-size: 16px; padding: 0 2px; }
+  .who .pts { margin-left: 4px; font-family: var(--display); font-size: 20px; color: var(--yellow); }
+  .who.guess .pts { color: var(--ink); }
+  .guesser-big { text-align: center; display: grid; gap: 10px; justify-items: center; padding: 18px 10px; }
+  .guesser-big .nm { font-family: var(--display); font-size: clamp(52px, 8vw, 110px); line-height: 0.9; letter-spacing: 0.04em; color: var(--yellow); text-shadow: 3px 3px 0 var(--shadow); }
+  .clockbig { font-family: var(--display); font-size: clamp(44px, 6vw, 80px); line-height: 1; }
+  .clockbig.hot { color: var(--wrong); }
+  /* the board: the sentence, drawings where its words are, blanks between */
+  .sentence { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: clamp(8px, 1.4vw, 18px); padding: 10px 0; }
+  .slot { display: grid; gap: 6px; justify-items: center; }
+  .slot .pics { display: flex; gap: 6px; }
+  .slot canvas { width: var(--pic, 200px); height: var(--pic, 200px); border-radius: 16px; background: #FFFDF7; border: 3px solid var(--ink); box-shadow: 4px 5px 0 var(--shadow); display: block; }
+  .slot.dup canvas { width: calc(var(--pic, 200px) * 0.62); height: calc(var(--pic, 200px) * 0.62); }
+  .slot .wd { min-height: 1.3em; font-family: var(--display); font-size: clamp(18px, 2.2vw, 30px); letter-spacing: 0.04em; color: var(--yellow); }
+  .slot.gap { align-self: center; }
+  .slot.gap .blank { width: clamp(34px, 4vw, 60px); height: 10px; border-radius: 6px; background: rgba(255, 248, 236, 0.35); margin-bottom: calc(var(--pic, 200px) * 0.45); }
+  .slot.gap .wd { font-family: Inter, sans-serif; font-weight: 800; font-size: clamp(16px, 1.9vw, 26px); color: var(--paper); margin-bottom: calc(var(--pic, 200px) * 0.4); }
+  .guessbub { justify-self: center; max-width: 900px; padding: 12px 20px; border-radius: 22px 22px 22px 6px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 5px 0 var(--shadow); font-size: clamp(18px, 2.4vw, 30px); font-weight: 800; text-align: center; }
+  .guessbub small { display: block; font-size: 12px; letter-spacing: 0.14em; color: #7A4A9A; }
+  .saying { text-align: center; font-family: var(--display); font-size: clamp(34px, 5vw, 70px); letter-spacing: 0.03em; line-height: 1; color: var(--paper); text-shadow: 3px 0 var(--pink), -3px 0 var(--cyan); }
+  .verdict { text-align: center; font-family: var(--display); font-size: clamp(40px, 6vw, 84px); line-height: 1; }
+  .verdict.got { color: var(--right); } .verdict.miss { color: var(--wrong); }
+  .ctl { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  .ctl .btn { min-width: 220px; }
+  .board-scores { display: grid; gap: 8px; max-width: 640px; width: 100%; justify-self: center; }
+  .board-scores .row { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--panel); border: 2px solid var(--shadow); font-size: 18px; font-weight: 800; }
+  .board-scores .row b { font-family: var(--display); font-weight: 400; font-size: 26px; color: var(--yellow); }
+  .board-scores .row.top { background: var(--yellow); color: var(--ink); border-color: var(--ink); }
+  .board-scores .row.top b { color: var(--ink); }
+
+  /* ======== a phone ======== */
+  .ph-word { text-align: center; }
+  .ph-word small { display: block; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; color: rgba(255, 248, 236, 0.7); }
+  .ph-word b { display: block; font-family: var(--display); font-weight: 400; font-size: clamp(40px, 12vw, 64px); line-height: 1; letter-spacing: 0.04em; color: var(--yellow); text-transform: uppercase; }
+  .pad-wrap { position: relative; width: 100%; max-width: 520px; justify-self: center; aspect-ratio: 1; }
+  .pad { width: 100%; height: 100%; border-radius: 18px; background: #FFFDF7; border: 3px solid var(--ink); box-shadow: 4px 5px 0 var(--shadow); touch-action: none; display: block; }
+  .pad-clock { position: absolute; top: 8px; right: 10px; padding: 3px 10px; border-radius: 999px; background: var(--ink); color: var(--paper); font-family: var(--display); font-size: 22px; }
+  .pad-clock.hot { background: var(--wrong); }
+  .tools { display: grid; gap: 8px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .sw { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--ink); padding: 0; }
+  .sw[aria-pressed="true"] { outline: 3px solid var(--yellow); outline-offset: 2px; }
+  .tool-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+  .tool-row button { min-height: 46px; border-radius: 12px; border: 2px solid var(--shadow); background: var(--panel); font-weight: 800; font-size: 14px; display: grid; place-items: center; }
+  .tool-row button[aria-pressed="true"] { background: var(--yellow); color: var(--ink); border-color: var(--ink); }
+  .tool-row .dotw { border-radius: 50%; background: currentColor; display: block; }
+  .big-msg { text-align: center; display: grid; gap: 10px; justify-items: center; padding: 26px 8px; }
+  .big-msg i { font-style: normal; font-size: 64px; }
+  .big-msg b { font-family: var(--display); font-weight: 400; font-size: 38px; letter-spacing: 0.04em; line-height: 1; }
+  .big-msg p { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.45; color: rgba(255, 248, 236, 0.85); max-width: 420px; }
+  .mine-pic { width: 160px; height: 160px; border-radius: 14px; background: #FFFDF7; border: 3px solid var(--ink); }
+  .guess-form { display: grid; gap: 10px; }
+
+  .sheet { position: fixed; inset: 0 0 auto; height: var(--lab-h, 100%); z-index: 40; display: grid; place-items: center; padding: calc(var(--st) + 16px) max(16px, var(--sr)) calc(var(--sb) + 16px) max(16px, var(--sl)); background: rgba(5, 3, 10, 0.72); }
+  .sheet-card { width: 100%; max-width: 480px; max-height: 100%; overflow: auto; padding: 20px 18px; border-radius: 20px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 5px 6px 0 var(--shadow); }
+  .sheet-card h2 { margin: 0 0 10px; font-family: var(--display); font-weight: 400; font-size: 32px; letter-spacing: 0.04em; }
+  .sheet-card ol { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 8px; font-size: 15px; font-weight: 600; line-height: 1.4; }
+  .sheet-card .btn { width: 100%; }
+
+  /* Sideways (JC: "All games need to maximize viewport in landscape mode... mirror to my tv"): menus in two columns,
+     the drawing pad as tall as the screen with its tools beside it, the shared screen across the whole width. */
+  @media (orientation: landscape) and (min-width: 600px) {
+    .wrap { max-width: 1180px; }
+    #home .body, #host .body, #join .body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; align-items: start; }
+    .col { display: grid; gap: 14px; align-content: start; min-width: 0; }
+    .logo h1 { font-size: clamp(46px, 6.4vw, 84px); }
+    .logo svg { width: 56px; height: 56px; }
+    .col > * { min-width: 0; }
+    .bigchoice b { font-size: 26px; }
+    .ph-draw { grid-template-columns: auto minmax(220px, 1fr); column-gap: 16px; align-items: start; }
+    .ph-draw .pad-wrap { grid-row: 1 / span 3; width: auto; height: calc(var(--lab-h, 100dvh) - var(--st) - var(--sb) - 90px); max-width: none; }
+    .lobby-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    .ph-word b { font-size: 34px; } .sw { width: 30px; height: 30px; } .tool-row button { min-height: 40px; }
+    .guesser-big .nm { font-size: 54px; } .joinbig .code { font-size: 84px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ HOME ============ -->
+<section class="screen" id="home">
+  <header class="bar wrap">
+    <capra-lab-chip></capra-lab-chip>
+    <div class="bar-right"><button class="round-btn" id="helpBtn" type="button" aria-label="How to play">?</button></div>
+  </header>
+  <div class="body wrap">
+    <div class="col">
+      <div class="logo">
+        <svg viewBox="0 0 70 70" aria-hidden="true"><g transform="rotate(-38 35 35)"><rect x="12" y="27" width="40" height="16" rx="3" fill="#FFD23F" stroke="#120E18" stroke-width="3.5"/><rect x="44" y="27" width="10" height="16" fill="#FF8FB8" stroke="#120E18" stroke-width="3.5"/><path d="M12 27 L1 35 L12 43 Z" fill="#F5D7A8" stroke="#120E18" stroke-width="3.5" stroke-linejoin="round"/><path d="M5 32.5 L1 35 L5 37.5 Z" fill="#120E18"/></g><path d="M8 62 q8 -8 14 0 t14 0 t14 0" fill="none" stroke="#29D3F0" stroke-width="3.5" stroke-linecap="round"/></svg>
+        <h1>SKETCHY</h1>
+      </div>
+      <p class="tag">Everybody draws one word of a saying. Nobody knows the whole thing. The guesser watches the drawings show up one by one and has to work it out.</p>
+      <ol class="steps">
+        <li>One screen hosts: share it on a call or put it on the TV.</li>
+        <li>Everyone joins on their phone with the room code.</li>
+        <li>Each round one player guesses and everyone else draws their secret word.</li>
+        <li>The drawings appear in order on the screen. Can the guesser name the saying?</li>
+      </ol>
+    </div>
+    <div class="col">
+      <div class="choice-row">
+        <button class="bigchoice hostc" id="hostBtn" type="button"><i>📺</i><span><b>HOST ON THIS SCREEN</b><small>The laptop or TV everyone watches</small></span></button>
+        <button class="bigchoice" id="joinBtn" type="button"><i>📱</i><span><b>JOIN WITH A CODE</b><small>Draw and guess on your phone</small></span></button>
+      </div>
+      <p class="note">3 to 12 players. The screen doesn’t play; whoever runs it can join on their phone too.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HOST SETUP ============ -->
+<section class="screen" id="host" hidden>
+  <header class="bar wrap"><button class="round-btn" id="hostBack" type="button" aria-label="Back">✕</button></header>
+  <div class="body wrap">
+    <div class="col">
+      <p class="label">PICK A DECK</p>
+      <div class="decks" id="decks"></div>
+    </div>
+    <div class="col">
+      <p class="label">HOW LONG</p>
+      <div class="seg" id="roundsSeg">
+        <button type="button" data-r="once" aria-pressed="true">Everyone guesses once</button>
+        <button type="button" data-r="twice" aria-pressed="false">Everyone guesses twice</button>
+      </div>
+      <button class="btn big" id="openBtn" type="button">OPEN THE ROOM ▸</button>
+      <p class="err" id="hostErr"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ JOIN ============ -->
+<section class="screen" id="join" hidden>
+  <header class="bar wrap"><button class="round-btn" id="joinBack" type="button" aria-label="Back">✕</button></header>
+  <div class="body wrap">
+    <div class="col">
+      <div class="field"><span class="label">ROOM CODE</span><input class="code" id="codeIn" maxlength="4" autocomplete="off" autocapitalize="characters" inputmode="text" placeholder="ABCD"></div>
+      <div class="field"><span class="label">YOUR NAME</span><input id="nameIn" maxlength="17" autocomplete="nickname" placeholder="Your name"></div>
+    </div>
+    <div class="col">
+      <button class="btn big" id="goJoin" type="button">JOIN ▸</button>
+      <p class="err" id="joinErr"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ THE SHARED SCREEN ============ -->
+<section class="screen" id="screen" hidden>
+  <div class="body wrap" id="scr" style="padding-top: calc(var(--st) + 14px)"></div>
+</section>
+
+<!-- ============ A PHONE ============ -->
+<section class="screen" id="phone" hidden>
+  <header class="bar wrap">
+    <button class="round-btn" id="leaveBtn" type="button" aria-label="Leave">✕</button>
+    <div style="flex:1;min-width:0;font-weight:800;font-size:14px;letter-spacing:.06em" id="phTop"></div>
+  </header>
+  <div class="body wrap" id="ph"></div>
+</section>
+
+<div class="sheet" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="sheet-card">
+    <h2 id="helpTitle">How to play Sketchy</h2>
+    <ol>
+      <li>Open Sketchy on the screen everyone can see and tap <b>Host on this screen</b>. Share that screen on your call, or put it on the TV.</li>
+      <li>Everyone else taps <b>Join with a code</b> on their phone. 3 to 12 players.</li>
+      <li>Each round one player is the <b>guesser</b>. Everyone else gets one secret word from a saying and draws it. No letters or numbers, no showing your phone!</li>
+      <li>When the drawings are in, the screen shows them one by one, in order, with blanks for the other words.</li>
+      <li>The guesser says (or types) the saying. The host shows the answer and taps whether they got it.</li>
+      <li>Got it: 2 points for the guesser and 1 for every artist. Then the guesser changes and the next round starts.</li>
+    </ol>
+    <button class="btn" id="helpClose" type="button">Got it</button>
+  </div>
+</div>
+
+<script src="/lab/chip.js" defer></script>
+<script src="/lab/share.js" defer></script>
+<script src="/lab/wallet.js" type="module"></script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
