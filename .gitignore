@@ -18,6 +18,7 @@ public/send-it/
 public/color-by-numbers/
 public/tough-sleddin/
 public/heist-adrenaline/
+public/ball-iq/
 netlify/functions/mind-heist.mjs
 games/mind-heist/src/server/decks.gen.json
 games/classified/server/content.gen.mjs
