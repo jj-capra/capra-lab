@@ -24,6 +24,45 @@ const TAPE = '#FFD23F', TAPE_HI = '#FFE680', PAPER = '#FFF8EC', STONE = '#98A2B8
 const DISPLAY = 'Bangers, Impact, "Arial Narrow Bold", sans-serif', BODY = 'Inter, system-ui, -apple-system, sans-serif';
 const font = (w, px) => `${w} ${px}px ${BODY}`, big = (px) => `${px}px ${DISPLAY}`;
 const pts = (n) => `${Math.round(n).toLocaleString('en-US')} pts`;
+// The lab's comic look (Dec 4 2026, JC: "Redesign Heist Adrenaline to match the other game aesthetics"): the night with
+// its halftone dots, cream panels with ink outlines and hard shadows, Bangers lettering, sound effects in bursts.
+const INK = '#120E18', CREAM = '#FFF8EC', SHADOW = '#05030A', NIGHT = '#16141F', NIGHT2 = '#221B2E', PINK = '#FF5FA2', CYAN = '#29D3F0', GREEN = '#5BE38A', NV = '#57D8A0', MUTE = '#7A6A8A';
+function rrect(x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function comicBox(x, y, w, h, fill, o = {}) {
+  const r = o.r ?? 12, sh = o.shadow ?? 4;
+  if (sh) { ctx.fillStyle = SHADOW; rrect(x + sh, y + sh + 1, w, h, r); ctx.fill(); }
+  if (fill) { ctx.fillStyle = fill; rrect(x, y, w, h, r); ctx.fill(); }
+  ctx.strokeStyle = INK; ctx.lineWidth = o.line ?? 3; rrect(x, y, w, h, r); ctx.stroke();
+}
+function caption(x, y, text, fill = TAPE, size = 13) {          // a narration tab, Bangers on a colored box
+  ctx.font = big(size); const w = ctx.measureText(text).width + size * 1.1, h = Math.round(size * 1.6);
+  comicBox(x, y, w, h, fill, { r: 6, shadow: 2, line: 2.5 });
+  ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(text, x + size * 0.55, y + h / 2 + 1); ctx.textBaseline = 'alphabetic';
+  return { w, h };
+}
+function chroma(text, x, y, size, color = CREAM, align = 'center') {   // the lab's pink and cyan title edge
+  ctx.font = big(size); ctx.textAlign = align; const o = Math.max(1.5, size * 0.055);
+  ctx.fillStyle = PINK; ctx.fillText(text, x + o, y); ctx.fillStyle = CYAN; ctx.fillText(text, x - o, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
+}
+function burst(x, y, r, fill, spikes = 12, rot = 0, ry = r) {
+  ctx.beginPath();
+  for (let i = 0; i < spikes * 2; i++) { const a = rot + (i / (spikes * 2)) * Math.PI * 2, f = i % 2 ? 0.74 : 1; ctx.lineTo(x + Math.cos(a) * r * f, y + Math.sin(a) * ry * f); }
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+}
+function sfx(text, x, y, size, fill, rot = -0.12) {             // a sound effect: the word on a starburst
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.font = big(size);
+  const tw = ctx.measureText(text).width;
+  burst(0, 0, tw / 2 + size * 0.95, fill, 16, 0.2, size * 1.05);
+  ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 0, 2); ctx.textBaseline = 'alphabetic';
+  ctx.restore();
+}
+let dotPat = null;
+function dots(alpha) {                                          // the halftone, as a fill (reset globalAlpha after)
+  if (!dotPat) { const c = document.createElement('canvas'); c.width = c.height = 9; const g = c.getContext('2d'); g.fillStyle = '#FFF8EC'; g.beginPath(); g.arc(4.5, 4.5, 1.15, 0, Math.PI * 2); g.fill(); dotPat = ctx.createPattern(c, 'repeat'); }
+  ctx.globalAlpha = alpha; ctx.fillStyle = dotPat;
+}
+const fx = [];                                                  // sound effects on the floor: { text, x, y (grid), t0, fill }
+const addFx = (text, x, y, fill = TAPE) => { fx.push({ text, x, y, t0: performance.now(), fill }); if (fx.length > 6) fx.shift(); };
 // the four doors: one is the way out, the other three walk you into somebody
 const WAY_OUT = 'the loading dock', WRONG_ROOMS = ['the front desk', 'the holding cells', 'the briefing room'];
 const roomOf = (s, i) => (i === s.trueExit ? WAY_OUT : WRONG_ROOMS[[0, 1, 2, 3].filter((k) => k !== s.trueExit).indexOf(i)] || 'the wrong room');
@@ -50,7 +89,7 @@ let Z0 = 30, ox0 = 0, oy0 = 70, zoomIn = false, zoomHit = null;
 const blip = new WeakMap();
 let povX0 = 0, povX1 = 300, povY0 = 58, povY1 = 300, mapX0 = 300, mapX1 = 600, mapY0 = 58, mapY1 = 300;
 let statX0 = 0, statX1 = 300, statY0 = 300, statY1 = 400;
-const AR = 38, SR = 46, GUT = 8;
+const AR = 38, SR = 46, GUT = 8, FR = 7;
 const gutL = () => Math.max(SR * 2 + GUT, insL);
 const gutR = () => Math.max(AR * 2 + GUT, insR);
 const btn = () => ({ x: W - GUT - AR, y: H - 14 - AR - insB, r: AR });
@@ -76,19 +115,21 @@ function fit() {
   povX0 = mapX1 + 12; povX1 = x1;
   povY0 = y0 + 10; povY1 = povY0 + Math.round((y1 - y0 - 14) * 0.42);
   statX0 = povX0; statX1 = povX1; statY0 = povY1 + 8; statY1 = y1 - 4;
-  Z = Math.max(5, Math.floor(Math.min((mapX1 - mapX0) / GW, (mapY1 - mapY0) / GH)));
+  // the floor sits in a frame (FR) and its top row of walls stands 0.3 of a tile tall
+  Z = Math.max(5, Math.floor(Math.min((mapX1 - mapX0 - FR * 2) / GW, (mapY1 - mapY0 - FR * 2) / (GH + 0.3))));
   ox = mapX0 + Math.floor((mapX1 - mapX0 - Z * GW) / 2);
-  oy = mapY0 + Math.floor((mapY1 - mapY0 - Z * GH) / 2);
+  oy = mapY0 + FR + Math.round(Z * 0.3) + Math.floor((mapY1 - mapY0 - FR * 2 - Z * (GH + 0.3)) / 2);
   Z0 = Z; ox0 = ox; oy0 = oy;
   rotateCheck();
 }
 // The plan's scale for this frame: the whole floor, or a close-up that follows you (tap the plan's corner chip).
 function applyZoom() {
   if (!zoomIn) { Z = Z0; ox = ox0; oy = oy0; return; }
+  const ix = ox0, iy = oy0 - Math.round(Z0 * 0.3), vw = GW * Z0, vh = GH * Z0 + Math.round(Z0 * 0.3);
   Z = Math.max(Z0 + 4, Math.round(Z0 * 2));
-  const vw = mapX1 - mapX0, vh = mapY1 - mapY0, fw = GW * Z, fh = GH * Z;
-  ox = fw <= vw ? mapX0 + Math.floor((vw - fw) / 2) : Math.round(Math.min(mapX0, Math.max(mapX0 + vw - fw, mapX0 + vw / 2 - sim.p.x * Z)));
-  oy = fh <= vh ? mapY0 + Math.floor((vh - fh) / 2) : Math.round(Math.min(mapY0, Math.max(mapY0 + vh - fh, mapY0 + vh / 2 - sim.p.y * Z)));
+  const fw = GW * Z, fh = GH * Z, lift = Math.round(Z * 0.3);
+  ox = Math.round(Math.min(ix, Math.max(ix + vw - fw, ix + vw / 2 - sim.p.x * Z)));
+  oy = Math.round(Math.min(iy + lift, Math.max(iy + vh - fh, iy + vh / 2 - sim.p.y * Z)));
 }
 // the stage follows the screen (fill.js stretching it in the Home Screen app sends no resize event)
 new ResizeObserver(() => fit()).observe(stage);
@@ -232,10 +273,10 @@ function tick(now) {
     acc -= TICK;
   }
   if (sim.pickup && sim.pickup !== prev.pickup) Score.cue(sim.pickup.key ? 'key' : sim.pickup.plan ? 'plan' : sim.pickup.cash ? 'cash' : 'key');
-  if (sim.flashAt && sim.flashAt !== prev.flashAt) Score.cue('spotted');
-  if (sim.tookAt && sim.tookAt !== prev.tookAt) Score.cue('cuff');
+  if (sim.flashAt && sim.flashAt !== prev.flashAt) { Score.cue('spotted'); const gd = sim.guards.filter((x) => x.stun > 0 && !x.out).sort((a, b) => Math.hypot(a.x - sim.p.x, a.y - sim.p.y) - Math.hypot(b.x - sim.p.x, b.y - sim.p.y))[0]; if (gd) addFx('FWOOSH!', gd.x, gd.y, '#FF9A3D'); }
+  if (sim.tookAt && sim.tookAt !== prev.tookAt) { Score.cue('cuff'); addFx('SNIK!', sim.p.x, sim.p.y, CYAN); }
   if (sim.note && sim.note !== prev.note) Score.cue('locked');
-  if (sim.alarm > 0 && prev.alarm <= 0) Score.cue('spotted');
+  if (sim.alarm > 0 && prev.alarm <= 0) { Score.cue('spotted'); const gd = sim.guards.find((x) => x.chase > 0 && !x.out); if (gd) addFx('HEY!', gd.x, gd.y, ALARM); }
   // a break-in just ended (the sim deals the next floor at once, so read it off the results, not sim.outcome)
   if (sim.results.length !== prev.done) {
     const out = sim.results[sim.results.length - 1].outcome;
@@ -256,33 +297,37 @@ function tick(now) {
 
 /* ======================================================================= drawing: the people
    A figure from above: legs stride out behind, arms swing, head and cap on top. */
-const THIEF = { legs: '#1C1A28', shoes: '#0A0910', sleeve: '#1C1A28', skin: '#C68B5E', outfit: '#16141F', trim: TAPE, head: '#0A0E18', hat: '#16141F', hatBand: '#57D8A0', pack: '#3A2F4A', outline: 'rgba(0,0,0,.5)' };
-const UNIFORM = { legs: '#1A2338', shoes: '#0B1020', sleeve: '#25335A', skin: '#C68B5E', outfit: '#25335A', trim: '#8FB4D6', head: '#C68B5E', hat: '#152038', brim: '#0B1020', outline: 'rgba(0,0,0,.5)' };
+const THIEF = { legs: '#241C40', shoes: '#0A0910', sleeve: '#43357A', skin: '#C68B5E', outfit: '#4C3D86', trim: TAPE, head: '#C68B5E', hat: '#17121F', pack: '#B88F58' };
+const UNIFORM = { legs: '#22396E', shoes: '#0B1020', sleeve: '#2F5BB7', skin: '#E0A77A', outfit: '#2F5BB7', trim: '#BFD4F2', head: '#E0A77A', hat: '#1D3466', brim: '#132449' };
 function drawFigure(x, y, R, dir, moving, c, t, opts = {}) {
   const ang = [0, 0, Math.PI / 2, Math.PI, -Math.PI / 2][dir || 1], sw = moving ? Math.sin(t / (opts.slow ? 150 : 105)) : 0;
+  const lw = Math.max(1.2, R * 0.075);
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-  ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.beginPath(); ctx.ellipse(0, R * 0.12, R * 0.7, R * 0.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = c.legs; ctx.strokeStyle = c.outline; ctx.lineWidth = 1.2;
+  ctx.fillStyle = 'rgba(5,3,10,.45)'; ctx.beginPath(); ctx.ellipse(R * 0.08, R * 0.16, R * 0.66, R * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = lw;
+  ctx.fillStyle = c.legs;
   ctx.beginPath(); ctx.ellipse(-R * 0.1 + R * 0.28 * sw, -R * 0.22, R * 0.2, R * 0.13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.beginPath(); ctx.ellipse(-R * 0.1 - R * 0.28 * sw, R * 0.22, R * 0.2, R * 0.13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = c.shoes; ctx.beginPath(); ctx.ellipse(R * 0.06 + R * 0.28 * sw, -R * 0.22, R * 0.09, R * 0.1, 0, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.ellipse(R * 0.06 - R * 0.28 * sw, R * 0.22, R * 0.09, R * 0.1, 0, 0, Math.PI * 2); ctx.fill();
-  if (opts.pack) { ctx.fillStyle = c.pack; ctx.beginPath(); ctx.ellipse(-R * 0.36, 0, R * (0.2 + opts.pack * 0.05), R * 0.34, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = c.trim; ctx.lineWidth = 1.5; ctx.stroke(); }
-  ctx.fillStyle = c.sleeve; ctx.strokeStyle = c.outline;
+  if (opts.pack) { ctx.fillStyle = c.pack; ctx.beginPath(); ctx.ellipse(-R * 0.38, 0, R * (0.2 + opts.pack * 0.05), R * 0.34, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = TAPE; ctx.fillRect(-R * 0.42, -R * 0.05, R * 0.1, R * 0.1); }
+  ctx.fillStyle = c.sleeve;
   ctx.beginPath(); ctx.ellipse(-R * 0.24 * sw, -R * 0.5, R * 0.11, R * 0.24, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.beginPath(); ctx.ellipse(R * 0.24 * sw, R * 0.5, R * 0.11, R * 0.24, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = c.skin; ctx.beginPath(); ctx.arc(-R * 0.24 * sw, -R * 0.7, R * 0.09, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(R * 0.24 * sw, R * 0.7, R * 0.09, 0, Math.PI * 2); ctx.fill();
-  if (opts.torch) { ctx.fillStyle = TAPE_HI; ctx.beginPath(); ctx.arc(R * 0.24 * sw + R * 0.12, R * 0.7, R * 0.08, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillStyle = c.outfit; ctx.beginPath(); ctx.ellipse(0, 0, R * 0.34, R * 0.48, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = c.trim; ctx.lineWidth = 2; ctx.stroke();
-  if (opts.badge) { ctx.fillStyle = opts.badge; ctx.fillRect(R * 0.02, -R * 0.06, R * 0.2, R * 0.12); }
-  ctx.fillStyle = c.head; ctx.beginPath(); ctx.arc(R * 0.08, 0, R * 0.28, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = c.hat; ctx.beginPath(); ctx.arc(R * 0.04, 0, R * 0.26, 0, Math.PI * 2); ctx.fill();
-  if (opts.brim) { ctx.fillStyle = c.brim; ctx.fillRect(R * 0.2, -R * 0.3, R * 0.15, R * 0.6); }
+  ctx.fillStyle = c.skin; ctx.beginPath(); ctx.arc(-R * 0.24 * sw, -R * 0.7, R * 0.09, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(R * 0.24 * sw, R * 0.7, R * 0.09, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  if (opts.torch) { ctx.fillStyle = TAPE_HI; ctx.beginPath(); ctx.arc(R * 0.24 * sw + R * 0.13, R * 0.7, R * 0.08, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+  ctx.fillStyle = c.outfit; ctx.beginPath(); ctx.ellipse(0, 0, R * 0.34, R * 0.48, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = c.trim; ctx.lineWidth = Math.max(1, R * 0.05); ctx.beginPath(); ctx.ellipse(0, 0, R * 0.25, R * 0.38, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = INK; ctx.lineWidth = lw;
+  if (opts.badge) { ctx.fillStyle = opts.badge; ctx.fillRect(R * 0.02, -R * 0.06, R * 0.2, R * 0.12); ctx.strokeRect(R * 0.02, -R * 0.06, R * 0.2, R * 0.12); }
+  ctx.fillStyle = c.head; ctx.beginPath(); ctx.arc(R * 0.08, 0, R * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = c.hat; ctx.beginPath(); ctx.arc(R * 0.04, 0, R * 0.24, 0, Math.PI * 2); ctx.fill();
+  if (opts.brim) { ctx.fillStyle = c.brim; ctx.fillRect(R * 0.2, -R * 0.3, R * 0.15, R * 0.6); ctx.strokeRect(R * 0.2, -R * 0.3, R * 0.15, R * 0.6); }
   else if (opts.goggles) {
-    // the night-vision goggles, two green eyes forward
-    ctx.fillStyle = '#0B0F1A'; ctx.fillRect(R * 0.18, -R * 0.2, R * 0.14, R * 0.4);
-    ctx.fillStyle = '#57D8A0'; ctx.beginPath(); ctx.arc(R * 0.3, -R * 0.1, R * 0.06, 0, Math.PI * 2); ctx.arc(R * 0.3, R * 0.1, R * 0.06, 0, Math.PI * 2); ctx.fill();
+    // the night-vision goggles: two green eyes forward, as on the menu's picture
+    ctx.fillStyle = INK; ctx.fillRect(R * 0.16, -R * 0.22, R * 0.16, R * 0.44);
+    ctx.fillStyle = '#7CFFB2'; ctx.beginPath(); ctx.arc(R * 0.3, -R * 0.11, R * 0.075, 0, Math.PI * 2); ctx.arc(R * 0.3, R * 0.11, R * 0.075, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 }
@@ -292,15 +337,20 @@ function drawThief(x, y, R, dir, moving, carrying, t) {
   drawFigure(x, y, R, dir, moving, THIEF, t, { goggles: true, pack: carrying ? Math.min(4, carrying / 80) : 0 });
 }
 function drawGuard(x, y, R, dir, chasing, stunned, t) {
-  drawFigure(x, y, R, dir, !stunned, { ...UNIFORM, trim: stunned ? STONE : chasing ? ALARM : '#8FB4D6' }, t, { brim: true, badge: stunned ? STONE : chasing ? ALARM : TAPE, torch: !stunned, slow: true });
-  if (stunned) { ctx.fillStyle = TAPE_HI; ctx.font = font(800, Math.max(9, R * 0.26)); ctx.textAlign = 'center'; ctx.fillText('BLINDED', x, y - R * 0.78); }
+  drawFigure(x, y, R, dir, !stunned, { ...UNIFORM, outfit: stunned ? '#6E7896' : chasing ? '#D8343A' : UNIFORM.outfit, sleeve: stunned ? '#6E7896' : chasing ? '#D8343A' : UNIFORM.sleeve }, t, { brim: true, badge: stunned ? STONE : TAPE, torch: !stunned, slow: true });
+  if (stunned) { ctx.font = big(Math.max(10, R * 0.34)); ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.strokeText('BLINDED', x, y - R * 0.8); ctx.fillStyle = TAPE_HI; ctx.fillText('BLINDED', x, y - R * 0.8); }
+  else if (chasing) { // a "!" over a guard who has seen you
+    const by = y - R * 1.05, r = Math.max(6, R * 0.26);
+    ctx.fillStyle = CREAM; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, by, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = ALARM; ctx.font = big(r * 1.5); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', x, by + 1); ctx.textBaseline = 'alphabetic';
+  }
 }
 
 /* ======================================================================= drawing: what's on the floor
    The sim's kinds keep their old ids (register, case, safe...); what a player sees is the evidence room. */
 function box(X, Y, w, h, c) {
   ctx.fillStyle = c; ctx.fillRect(X, Y, w, h);
-  ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 1; ctx.strokeRect(X + 0.5, Y + 0.5, w - 1, h - 1);
+  ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, w * 0.07); ctx.strokeRect(X, Y, w, h);
   ctx.fillStyle = PAPER; ctx.fillRect(X + w * 0.18, Y + h * 0.3, w * 0.64, Math.max(1.5, h * 0.22));
   ctx.fillStyle = '#E8433A'; ctx.fillRect(X + w * 0.22, Y + h * 0.36, w * 0.56, Math.max(1, h * 0.08));
 }
@@ -321,7 +371,7 @@ function drawItem(it, X, Y, R, t) {
     // an evidence locker: a grey steel door, vents, and a red evidence tag on the handle
     ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(-R * 0.26, R * 0.3, R * 0.52, R * 0.05);
     ctx.fillStyle = '#4A5368'; ctx.fillRect(-R * 0.24, -R * 0.34, R * 0.48, R * 0.64);
-    ctx.strokeStyle = '#8A93A8'; ctx.lineWidth = 1.5; ctx.strokeRect(-R * 0.24, -R * 0.34, R * 0.48, R * 0.64);
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.2, R * 0.04); ctx.strokeRect(-R * 0.24, -R * 0.34, R * 0.48, R * 0.64);
     ctx.fillStyle = '#2B3142'; for (let i = 0; i < 3; i++) ctx.fillRect(-R * 0.14, -R * 0.26 + i * R * 0.06, R * 0.28, R * 0.025);
     ctx.fillStyle = '#C9D2E0'; ctx.fillRect(R * 0.12, -R * 0.02, R * 0.05, R * 0.14);
     ctx.fillStyle = '#E8433A'; ctx.beginPath(); ctx.moveTo(R * 0.15, R * 0.12); ctx.lineTo(R * 0.27, R * 0.18); ctx.lineTo(R * 0.24, R * 0.26); ctx.lineTo(R * 0.12, R * 0.2); ctx.closePath(); ctx.fill();
@@ -335,11 +385,11 @@ function drawItem(it, X, Y, R, t) {
     ctx.save(); ctx.beginPath(); ctx.rect(-R * 0.32, -R * 0.34, R * 0.64, R * 0.64); ctx.clip();
     for (let k = -6; k <= 6; k++) { ctx.beginPath(); ctx.moveTo(-R * 0.32 + k * R * 0.1, -R * 0.34); ctx.lineTo(-R * 0.32 + k * R * 0.1 + R * 0.64, R * 0.3); ctx.stroke(); ctx.beginPath(); ctx.moveTo(R * 0.32 - k * R * 0.1, -R * 0.34); ctx.lineTo(R * 0.32 - k * R * 0.1 - R * 0.64, R * 0.3); ctx.stroke(); }
     ctx.restore();
-    ctx.strokeStyle = '#8A93A8'; ctx.lineWidth = 2; ctx.strokeRect(-R * 0.32, -R * 0.34, R * 0.64, R * 0.64);
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.5, R * 0.05); ctx.strokeRect(-R * 0.32, -R * 0.34, R * 0.64, R * 0.64);
     ctx.fillStyle = TAPE; ctx.fillRect(R * 0.2, -R * 0.06, R * 0.12, R * 0.12);
     ctx.strokeStyle = TAPE; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(R * 0.26, -R * 0.07, R * 0.045, Math.PI, Math.PI * 2); ctx.stroke();
   } else if (it.kind === 'plan') {
-    ctx.fillStyle = '#DCD3BE'; ctx.fillRect(-R * 0.26, -R * 0.18, R * 0.52, R * 0.36);
+    ctx.fillStyle = '#DCD3BE'; ctx.fillRect(-R * 0.26, -R * 0.18, R * 0.52, R * 0.36); ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.2, R * 0.04); ctx.strokeRect(-R * 0.26, -R * 0.18, R * 0.52, R * 0.36);
     ctx.fillStyle = '#3F6FB0'; ctx.fillRect(-R * 0.22, -R * 0.14, R * 0.44, R * 0.28);
     ctx.strokeStyle = PAPER; ctx.lineWidth = 1.2; ctx.beginPath();
     ctx.moveTo(-R * 0.16, -R * 0.08); ctx.lineTo(R * 0.06, -R * 0.08); ctx.lineTo(R * 0.06, R * 0.06); ctx.moveTo(-R * 0.16, R * 0.06); ctx.lineTo(R * 0.14, R * 0.06); ctx.moveTo(-R * 0.04, -R * 0.08); ctx.lineTo(-R * 0.04, R * 0.06); ctx.stroke();
@@ -377,19 +427,23 @@ function drawControls(t) {
   const b = btn();
   const down = input.go || (performance.now() - input.lit) < 140;
   const label = sim.state === 'ready' || sim.state === 'between' ? 'GO' : sim.state !== 'run' ? '' : sim.pickup ? 'OK' : sim.atDoor >= 0 ? 'OPEN' : sim.p.cuffs ? 'CUFF' : sim.p.flash ? 'FLARE' : '';
-  ctx.globalAlpha = sim.state === 'over' ? 0.4 : 1;
-  ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fillStyle = down ? TAPE_HI : 'rgba(255,210,63,.2)'; ctx.fill(); ctx.strokeStyle = TAPE; ctx.lineWidth = 2.5; ctx.stroke();
-  if (label === 'FLARE' || label === 'GO') { ctx.fillStyle = 'rgba(255,230,128,.28)'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 6 + Math.sin(t / 150) * 3, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillStyle = down ? '#120E18' : TAPE_HI; ctx.font = big(18); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, b.x, b.y + 1); ctx.textBaseline = 'alphabetic';
+  ctx.globalAlpha = sim.state === 'over' ? 0.45 : 1;
+  if (label === 'FLARE' || label === 'GO') { ctx.strokeStyle = TAPE; ctx.lineWidth = 3; ctx.globalAlpha *= 0.6 + 0.4 * Math.sin(t / 150); ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 7, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = sim.state === 'over' ? 0.45 : 1; }
+  const px = b.x + (down ? 2 : 0), py = b.y + (down ? 3 : 0);
+  if (!down) { ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.arc(b.x + 3, b.y + 4, b.r, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = label ? (down ? TAPE_HI : TAPE) : NIGHT2; ctx.beginPath(); ctx.arc(px, py, b.r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = INK; ctx.font = big(20); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, px, py + 1); ctx.textBaseline = 'alphabetic';
   ctx.globalAlpha = 1;
   // the frame got here, so the buttons it drew are the live ones now
   tapZones.length = 0; for (const z of staged) tapZones.push(z);
-  const sh = stickHome();
-  if (input.stick) {
-    ctx.strokeStyle = 'rgba(255,210,63,.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(input.stick.x, input.stick.y, 40, 0, Math.PI * 2); ctx.stroke();
-    const dx = input.stick.cx - input.stick.x, dy = input.stick.cy - input.stick.y, m = Math.min(1, Math.hypot(dx, dy) / 40), ang = Math.atan2(dy, dx);
-    ctx.fillStyle = TAPE_HI; ctx.beginPath(); ctx.arc(input.stick.x + Math.cos(ang) * 40 * m, input.stick.y + Math.sin(ang) * 40 * m, 16, 0, Math.PI * 2); ctx.fill();
-  } else { ctx.strokeStyle = 'rgba(152,162,184,.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sh.x, sh.y, 40, 0, Math.PI * 2); ctx.stroke(); ctx.fillStyle = 'rgba(152,162,184,.38)'; ctx.beginPath(); ctx.arc(sh.x, sh.y, 14, 0, Math.PI * 2); ctx.fill(); }
+  const sh = stickHome(), s = input.stick || { x: sh.x, y: sh.y, cx: sh.x, cy: sh.y };
+  ctx.fillStyle = 'rgba(255,248,236,.08)'; ctx.beginPath(); ctx.arc(s.x, s.y, 40, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = 'rgba(255,248,236,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s.x, s.y, 37, 0, Math.PI * 2); ctx.stroke();
+  const dx = s.cx - s.x, dy = s.cy - s.y, m = Math.min(1, Math.hypot(dx, dy) / 40), ang = Math.atan2(dy, dx);
+  const kx = s.x + Math.cos(ang) * 40 * m, ky = s.y + Math.sin(ang) * 40 * m;
+  ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.arc(kx + 2, ky + 3, 16, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = input.stick ? TAPE : 'rgba(255,248,236,.55)'; ctx.beginPath(); ctx.arc(kx, ky, 16, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
 }
 
 /* ======================================================================= the goggles
@@ -420,7 +474,7 @@ function drawPOV(t) {
   const blind = Math.max(0, Math.min(1, (near < 2.2 ? (2.2 - near) / 1.1 : 0)));
   const gain = 1 + bloom * 1.5;
   ctx.save();
-  ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
+  rrect(x0, y0, w, h, 12); ctx.clip();
   const air = ctx.createLinearGradient(0, y0, 0, y1);
   air.addColorStop(0, '#020805'); air.addColorStop(0.5, '#04120A'); air.addColorStop(1, '#020A06');
   ctx.fillStyle = air; ctx.fillRect(x0, y0, w, h);
@@ -532,25 +586,22 @@ function drawPOV(t) {
   // the tube itself: scanlines, grain, the ring of the eyepiece, and the light coming the other way
   ctx.fillStyle = 'rgba(0,0,0,.18)';
   for (let y = y0; y < y1; y += 3) ctx.fillRect(x0, y, w, 1);
-  const grain = mulberry32(Math.floor(t / 90) >>> 0);
-  ctx.fillStyle = 'rgba(190,255,205,.06)';
-  for (let n = 0; n < 70; n++) ctx.fillRect(x0 + grain() * w, y0 + grain() * h, 1.5, 1.5);
-  const eye = ctx.createRadialGradient(x0 + w / 2, mid, Math.min(w, h) * 0.3, x0 + w / 2, mid, Math.max(w, h) * 0.62);
-  eye.addColorStop(0, 'rgba(0,0,0,0)'); eye.addColorStop(1, 'rgba(0,0,0,.92)');
+  dots(0.07); ctx.fillRect(x0, y0, w, h); ctx.globalAlpha = 1;          // the lab's halftone in place of film grain
+  const eye = ctx.createRadialGradient(x0 + w / 2, mid, Math.min(w, h) * 0.34, x0 + w / 2, mid, Math.max(w, h) * 0.66);
+  eye.addColorStop(0, 'rgba(0,0,0,0)'); eye.addColorStop(1, 'rgba(0,0,0,.8)');
   ctx.fillStyle = eye; ctx.fillRect(x0, y0, w, h);
   if (bloom > 0.02) { ctx.fillStyle = 'rgba(190,255,205,' + (bloom * 0.22).toFixed(3) + ')'; ctx.fillRect(x0, y0, w, h); }
   if (blind > 0.01) {
     ctx.fillStyle = 'rgba(232,255,238,' + (blind * 0.94).toFixed(3) + ')'; ctx.fillRect(x0, y0, w, h);
-    ctx.fillStyle = 'rgba(10,30,18,' + (0.8 * blind).toFixed(3) + ')'; ctx.textAlign = 'center';
-    ctx.font = big(Math.max(16, w * 0.08)); ctx.fillText('WHITED OUT', x0 + w / 2, mid - 4);
-    ctx.font = font(800, 10); ctx.fillText('READ THE PLAN', x0 + w / 2, mid + 14);
+    ctx.globalAlpha = Math.min(1, blind * 1.2); sfx('WHITED OUT!', x0 + w / 2, mid - 4, Math.max(16, w * 0.075), CREAM, -0.06);
+    ctx.globalAlpha = blind; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.font = font(900, 10); ctx.fillText('READ THE PLAN', x0 + w / 2, mid + Math.max(16, w * 0.075) * 1.25); ctx.globalAlpha = 1;
   } else if (bloom > 0.35) {
-    ctx.fillStyle = 'rgba(220,255,225,.9)'; ctx.font = font(800, 11); ctx.textAlign = 'center';
-    ctx.fillText(chasing ? 'THEY’VE SEEN YOU' : 'SOMEBODY’S COMING', x0 + w / 2, y0 + 30);
+    ctx.font = big(Math.max(15, w * 0.06)); ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = INK;
+    const msg = chasing ? 'THEY’VE SEEN YOU!' : 'SOMEBODY’S COMING…';
+    ctx.strokeText(msg, x0 + w / 2, y0 + 34); ctx.fillStyle = chasing ? ALARM : TAPE_HI; ctx.fillText(msg, x0 + w / 2, y0 + 34);
   }
-  ctx.strokeStyle = 'rgba(120,255,170,.25)'; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y0 + 0.5, w - 1, h - 1);
-  ctx.fillStyle = 'rgba(140,255,180,.6)'; ctx.font = font(800, 9); ctx.textAlign = 'left';
-  ctx.fillText('NIGHT VISION · ' + (facing === 1 ? 'E' : facing === 2 ? 'S' : facing === 3 ? 'W' : 'N') + ' · GAIN ' + Math.round(gain * 100) + '%', x0 + 8, y0 + 14);
+  ctx.fillStyle = 'rgba(140,255,180,.7)'; ctx.font = font(800, 9); ctx.textAlign = 'right';
+  ctx.fillText('FACING ' + (facing === 1 ? 'E' : facing === 2 ? 'S' : facing === 3 ? 'W' : 'N') + ' · GAIN ' + Math.round(gain * 100) + '%', x1 - 10, y1 - 9);
   ctx.restore();
   return { bloom, blind };
 }
@@ -563,7 +614,7 @@ function drawScope(cx, cy, R, t) {
   const P = sim.p, g = sim.g;
   ctx.save();
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
-  ctx.fillStyle = 'rgba(4,10,8,.95)'; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+  ctx.fillStyle = '#0B1A14'; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
   const TILES = 9, k = (R * 2) / TILES;
   const mx = (x) => cx + (x - P.x) * k, my = (y) => cy + (y - P.y) * k;
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
@@ -595,8 +646,8 @@ function drawScope(cx, cy, R, t) {
   }
   ctx.fillStyle = TAPE_HI; ctx.beginPath(); ctx.arc(cx, cy, Math.max(2.5, k * 0.22), 0, Math.PI * 2); ctx.fill();
   ctx.restore();
-  ctx.strokeStyle = 'rgba(87,216,160,.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = 'rgba(87,216,160,.16)'; ctx.beginPath(); ctx.arc(cx, cy, R * 0.55, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(87,216,160,.2)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R * 0.55, 0, Math.PI * 2); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke();
   ctx.fillStyle = 'rgba(87,216,160,.75)'; ctx.font = font(800, 8); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const lr = R - 6;
@@ -607,51 +658,51 @@ function drawStats() {
   const x0 = statX0, y0 = statY0, w = statX1 - statX0, h = statY1 - statY0;
   if (w < 90 || h < 60) return;
   const P = sim.p;
+  comicBox(x0, y0, w, h, CREAM, { r: 12, shadow: 4, line: 3 });
   ctx.save();
-  ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
-  ctx.fillStyle = 'rgba(11,15,26,.78)'; ctx.fillRect(x0, y0, w, h);
-  ctx.strokeStyle = 'rgba(255,210,63,.2)'; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y0 + 0.5, w - 1, h - 1);
-  const pad = 9;
-  let y = y0 + 17;
+  rrect(x0, y0, w, h, 12); ctx.clip();
+  const pad = 10;
+  let y = y0 + 19;
   const row = (label, value, colour) => {
-    ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(152,162,184,.8)'; ctx.font = font(800, 9); ctx.fillText(label, x0 + pad, y);
-    ctx.textAlign = 'right'; ctx.fillStyle = colour || PAPER; ctx.font = big(19); ctx.fillText(value, x0 + w - pad, y + 1);
-    y += 20;
+    ctx.textAlign = 'left'; ctx.fillStyle = MUTE; ctx.font = font(800, 9); ctx.fillText(label, x0 + pad, y);
+    ctx.textAlign = 'right'; ctx.fillStyle = colour || INK; ctx.font = big(20); ctx.fillText(value, x0 + w - pad, y + 2);
+    y += 21;
   };
-  row('OUT THE DOOR', pts(sim.banked), TAPE_HI);
-  row('IN YOUR BAG', P.carrying ? pts(P.carrying) : '—', P.carrying ? ALARM : 'rgba(152,162,184,.5)');
-  ctx.fillStyle = 'rgba(255,210,63,.15)'; ctx.fillRect(x0 + pad, y - 10, w - pad * 2, 1);
+  row('OUT THE DOOR', pts(sim.banked), INK);
+  row('IN YOUR BAG', P.carrying ? pts(P.carrying) : '—', P.carrying ? '#C8262D' : 'rgba(18,14,24,.3)');
+  ctx.fillStyle = 'rgba(18,14,24,.14)'; ctx.fillRect(x0 + pad, y - 11, w - pad * 2, 2);
   y += 2;
-  const bandTop = y, bandH = Math.max(30, (y0 + h - 20) - bandTop);
-  const R = Math.max(16, Math.min(Math.floor(bandH / 2) - 4, Math.floor(w * 0.23)));
+  const bandTop = y, bandH = Math.max(30, (y0 + h - 22) - bandTop);
+  const R = Math.max(16, Math.min(Math.floor(bandH / 2) - 4, Math.floor(w * (w < 200 ? 0.17 : 0.23))));
   drawScope(x0 + pad + R, bandTop + Math.floor(bandH / 2) - 2, R, performance.now());
-  const rightEdge = x0 + w - pad, cx0 = x0 + pad + R * 2 + 12, cw = Math.max(40, rightEdge - cx0);
+  const rightEdge = x0 + w - pad, cx0 = x0 + pad + R * 2 + 12, cw = Math.max(40, rightEdge - cx0), short = cw < 112;
   const srow = (label, value, colour) => {
-    ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(152,162,184,.8)'; ctx.font = font(800, 8); ctx.fillText(label, cx0, y);
+    ctx.textAlign = 'left'; ctx.fillStyle = MUTE; ctx.font = font(800, 8); ctx.fillText(label, cx0, y);
     const room = Math.max(22, cw - ctx.measureText(label).width - 7);
-    ctx.textAlign = 'right'; ctx.fillStyle = colour || PAPER;
+    ctx.textAlign = 'right'; ctx.fillStyle = colour || INK;
     let f = 11; const v = String(value);
     for (;;) { ctx.font = font(800, f); if (f <= 7 || ctx.measureText(v).width <= room) break; f -= 0.5; }
     ctx.fillText(v, cx0 + cw, y);
     y += 15;
   };
   const flares = (sim.carried - sim.flashesUsed) + (P.flash ? 1 : 0), worn = P.disguise > 0;
-  const dim = 'rgba(152,162,184,.5)';
+  const dim = 'rgba(18,14,24,.32)';
   y = bandTop + 8;
-  srow('CAGE KEY', P.key ? 'IN HAND' : 'NONE', P.key ? TAPE_HI : dim);
-  srow('ZIP CUFFS', P.cuffs ? 'IN HAND' : worn ? `UNIFORM ${Math.ceil(P.disguise)}S` : 'NONE', P.cuffs || worn ? '#8FB4D6' : dim);
-  srow('FLARES', flares > 0 ? String(flares) : 'NONE', flares > 0 ? TAPE_HI : dim);
-  srow('FLOOR PLAN', sim.planFound ? 'READ' : 'NOT YET', sim.planFound ? TAPE_HI : dim);
-  srow('BREAK-IN', Math.min(SPAWNS, sim.spawnNo + 1) + ' OF ' + SPAWNS, PAPER);
+  srow(short ? 'KEY' : 'CAGE KEY', P.key ? 'IN HAND' : 'NONE', P.key ? INK : dim);
+  srow(short ? 'CUFFS' : 'ZIP CUFFS', P.cuffs ? 'IN HAND' : worn ? `UNIFORM ${Math.ceil(P.disguise)}S` : 'NONE', P.cuffs || worn ? '#2F5BB7' : dim);
+  srow('FLARES', flares > 0 ? String(flares) : 'NONE', flares > 0 ? '#D9701E' : dim);
+  srow(short ? 'PLAN' : 'FLOOR PLAN', sim.planFound ? 'READ' : 'NOT YET', sim.planFound ? '#1E8E4E' : dim);
+  srow('BREAK-IN', Math.min(SPAWNS, sim.spawnNo + 1) + ' OF ' + SPAWNS, INK);
   y = Math.max(y, bandTop + bandH);
   const tf = Math.max(0, Math.min(1, sim.secs / sim.D.secs));
-  const ly = Math.min(y0 + h - 13, y + 2);
-  ctx.textAlign = 'left'; ctx.fillStyle = tf < 0.25 ? ALARM : 'rgba(152,162,184,.8)'; ctx.font = font(800, 9);
+  const ly = Math.min(y0 + h - 15, y + 2);
+  ctx.textAlign = 'left'; ctx.fillStyle = tf < 0.25 ? '#C8262D' : MUTE; ctx.font = font(800, 9);
   ctx.fillText(Math.ceil(Math.max(0, sim.secs)) + 'S LEFT', x0 + pad, ly);
-  if (sim.alarm > 0) { ctx.textAlign = 'right'; ctx.fillStyle = ALARM; ctx.fillText('SEEN!', rightEdge, ly); }
-  const by = ly + 4;
-  ctx.fillStyle = 'rgba(152,162,184,.18)'; ctx.fillRect(x0 + pad, by, w - pad * 2, 4);
-  ctx.fillStyle = tf < 0.25 ? ALARM : TAPE; ctx.fillRect(x0 + pad, by, (w - pad * 2) * tf, 4);
+  if (sim.alarm > 0) { ctx.textAlign = 'right'; ctx.fillStyle = '#C8262D'; ctx.font = big(13); ctx.fillText('SEEN!', rightEdge, ly + 1); }
+  const by = ly + 4, bw = w - pad * 2;
+  ctx.fillStyle = 'rgba(18,14,24,.12)'; rrect(x0 + pad, by, bw, 6, 3); ctx.fill();
+  ctx.fillStyle = tf < 0.25 ? ALARM : TAPE; rrect(x0 + pad, by, Math.max(6, bw * tf), 6, 3); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.5; rrect(x0 + pad, by, bw, 6, 3); ctx.stroke();
   ctx.restore();
 }
 
@@ -681,7 +732,7 @@ function drawProp(pr, X, Y, R) {
   if (pr.kind === 'cabinet') {
     // a filing cabinet, four drawers
     ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(X - R * 0.2, Y + R * 0.22, R * 0.42, R * 0.06);
-    ctx.fillStyle = '#5A6478'; ctx.fillRect(X - R * 0.2, Y - R * 0.3, R * 0.4, R * 0.52);
+    ctx.fillStyle = '#6A7392'; ctx.fillRect(X - R * 0.2, Y - R * 0.3, R * 0.4, R * 0.52); ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, R * 0.04); ctx.strokeRect(X - R * 0.2, Y - R * 0.3, R * 0.4, R * 0.52);
     ctx.fillStyle = '#3E4658'; for (let i = 0; i < 4; i++) ctx.fillRect(X - R * 0.17, Y - R * 0.27 + i * R * 0.125, R * 0.34, R * 0.1);
     ctx.fillStyle = '#B9C2D2'; for (let i = 0; i < 4; i++) ctx.fillRect(X - R * 0.05, Y - R * 0.24 + i * R * 0.125, R * 0.1, R * 0.025);
   } else if (pr.kind === 'boxes') {
@@ -699,8 +750,8 @@ function drawProp(pr, X, Y, R) {
   } else if (pr.kind === 'desk') {
     // the night desk: a lamp, a stack of forms, a cold coffee
     ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(X - R * 0.34, Y + R * 0.16, R * 0.68, R * 0.08);
-    ctx.fillStyle = '#3A3226'; ctx.fillRect(X - R * 0.36, Y - R * 0.2, R * 0.72, R * 0.38);
-    ctx.fillStyle = '#4A4030'; ctx.fillRect(X - R * 0.36, Y - R * 0.2, R * 0.72, R * 0.06);
+    ctx.fillStyle = '#6B4E33'; ctx.fillRect(X - R * 0.36, Y - R * 0.2, R * 0.72, R * 0.38); ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, R * 0.04); ctx.strokeRect(X - R * 0.36, Y - R * 0.2, R * 0.72, R * 0.38);
+    ctx.fillStyle = '#86633F'; ctx.fillRect(X - R * 0.36 + 1, Y - R * 0.2 + 1, R * 0.72 - 2, R * 0.06);
     ctx.fillStyle = '#E8E2D2'; ctx.fillRect(X - R * 0.24, Y - R * 0.12, R * 0.2, R * 0.16);
     ctx.fillStyle = '#E8433A'; ctx.fillRect(X - R * 0.24, Y - R * 0.12, R * 0.2, R * 0.03);
     ctx.fillStyle = '#F2EEE4'; ctx.beginPath(); ctx.arc(X + R * 0.18, Y - R * 0.02, R * 0.06, 0, Math.PI * 2); ctx.fill();
@@ -708,147 +759,206 @@ function drawProp(pr, X, Y, R) {
   } else {
     // an office chair, pushed back
     ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(X, Y + R * 0.16, R * 0.2, R * 0.07, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#20242E'; ctx.beginPath(); ctx.arc(X, Y, R * 0.17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3A3F55'; ctx.beginPath(); ctx.arc(X, Y, R * 0.17, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, R * 0.04); ctx.stroke();
     ctx.fillStyle = '#2E3442'; ctx.fillRect(X - R * 0.17, Y - R * 0.24, R * 0.34, R * 0.1);
   }
 }
 
 /* ======================================================================= the frame */
-let staged2 = null;
 function menuButton(x, y, w, h, text, primary) {
-  ctx.fillStyle = primary ? TAPE : 'rgba(255,210,63,.14)'; ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = primary ? '#120E18' : TAPE; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
-  ctx.fillStyle = primary ? '#120E18' : TAPE_HI; ctx.font = big(20); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x + w / 2, y + h / 2 + 1); ctx.textBaseline = 'alphabetic';
+  comicBox(x, y, w, h, primary ? TAPE : CREAM, { r: 10, shadow: 3, line: 3 });
+  ctx.fillStyle = INK; ctx.font = big(20); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x + w / 2, y + h / 2 + 1); ctx.textBaseline = 'alphabetic';
 }
+function bubble(text, x, y, size, lo, hi) {                     // a speech bubble pointing down at (x, y), kept between lo and hi
+  ctx.font = font(900, size); const tw = ctx.measureText(text).width, bw = tw + size * 1.6, bh = Math.round(size * 2.1);
+  const bx = Math.max(lo, Math.min(hi - bw, x - bw / 2)), by = y - bh - size * 0.8;
+  ctx.fillStyle = CREAM; ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+  rrect(bx, by, bw, bh, bh / 2); ctx.fill(); ctx.stroke();
+  const tx = Math.max(bx + bh / 2, Math.min(bx + bw - bh / 2, x)), tb = by + bh;
+  ctx.beginPath(); ctx.moveTo(tx - size * 0.45, tb - 2); ctx.lineTo(x, y); ctx.lineTo(tx + size * 0.45, tb - 2); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(tx - size * 0.45, tb - 1); ctx.lineTo(x, y); ctx.lineTo(tx + size * 0.45, tb - 1); ctx.stroke();
+  ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + bw / 2, by + bh / 2 + 1); ctx.textBaseline = 'alphabetic';
+}
+function centerCaption(cx, y, text, fill, size) { ctx.font = big(size); const w = ctx.measureText(text).width + size * 1.1; caption(cx - w / 2, y, text, fill, size); }
+function dim(y0) { ctx.fillStyle = 'rgba(22,20,31,.84)'; ctx.fillRect(0, y0, W, H - y0); dots(0.08); ctx.fillRect(0, y0, W, H - y0); ctx.globalAlpha = 1; }
+const WALL_TOP = '#7C86BE', WALL_FACE = '#454C80', FLOOR_A = '#302B58', FLOOR_B = '#2A264F', BOARD = '#3A3358';
 function draw() {
   if (W < 2 || H < 2) return;
   const t = performance.now(), g = sim.g, P = sim.p;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.fillStyle = '#06080E'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = NIGHT; ctx.fillRect(0, 0, W, H);
+  dots(0.07); ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+
+  // ---- the goggles, a comic panel with its caption on the edge
+  const pw = povX1 - povX0, ph = povY1 - povY0, hasPov = ph >= 50 && pw >= 60;
+  if (hasPov) { ctx.fillStyle = SHADOW; rrect(povX0 + 4, povY0 + 5, pw, ph, 12); ctx.fill(); }
   const gog = drawPOV(t) || { bloom: 0, blind: 0 };
+  if (hasPov) { ctx.strokeStyle = INK; ctx.lineWidth = 3; rrect(povX0, povY0, pw, ph, 12); ctx.stroke(); caption(povX0 + 10, povY0 - 9, 'NIGHT VISION', NV, 12); }
   drawStats();
 
-  // ---- the plan of the floor
+  // ---- the plan of the floor: a board in a frame, like Goat Getaway's pen
+  const lift0 = Math.round(Z0 * 0.3), bx0 = ox0, by0 = oy0 - lift0, bw0 = GW * Z0, bh0 = GH * Z0 + lift0;
+  comicBox(bx0 - FR, by0 - FR, bw0 + FR * 2, bh0 + FR * 2, BOARD, { r: 10, shadow: 5, line: 3 });
   ctx.save();
-  ctx.beginPath(); ctx.rect(mapX0 - 5, mapY0 - 5, mapX1 - mapX0 + 10, mapY1 - mapY0 + 10); ctx.clip();
+  ctx.beginPath(); ctx.rect(bx0, by0, bw0, bh0); ctx.clip();
+  ctx.fillStyle = '#100C1A'; ctx.fillRect(bx0, by0, bw0, bh0);
   applyZoom();
-  const HZ = Z * 0.3, sx = (x) => ox + x * Z, sy = (y) => oy + y * Z;
+  const HZ = Z * 0.3, sx = (x) => ox + x * Z, sy = (y) => oy + y * Z, lw = Math.max(1.5, Z * 0.075);
+  const isWall = (x, y) => x < 0 || y < 0 || x >= GW || y >= GH || g[y][x] !== 0;
   const D = dressFloor();
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (g[y][x] === 0) {
     const X = sx(x), Y = sy(y);
-    // linoleum, the way every station basement has it
-    ctx.fillStyle = (x + y) % 2 ? '#1B2234' : '#161C2C'; ctx.fillRect(X, Y, Z + 1, Z + 1);
-    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(X, Y + Z - 1, Z + 1, 1); ctx.fillRect(X + Z - 1, Y, 1, Z + 1);
-    ctx.fillStyle = 'rgba(143,180,214,.045)'; ctx.fillRect(X + 1, Y + 1, Z * 0.34, 1);
-    if (g[y - 1] && g[y - 1][x] !== 0) { ctx.fillStyle = 'rgba(30,36,50,.9)'; ctx.fillRect(X, Y, Z + 1, Z * 0.1); }
+    ctx.fillStyle = (x + y) % 2 ? FLOOR_A : FLOOR_B; ctx.fillRect(X, Y, Z + 1, Z + 1);
+    if (isWall(x, y - 1)) { ctx.fillStyle = 'rgba(10,6,20,.5)'; ctx.fillRect(X, Y, Z + 1, Z * 0.16); }      // the wall's shadow
   }
   D.lamps.forEach(([lx, ly]) => {
     const X = sx(lx) + Z / 2, Y = sy(ly) + Z / 2;
     const gl = ctx.createRadialGradient(X, Y, Z * 0.1, X, Y, Z * 1.7);
-    gl.addColorStop(0, 'rgba(210,230,255,.12)'); gl.addColorStop(1, 'rgba(210,230,255,0)');
+    gl.addColorStop(0, 'rgba(255,240,205,.14)'); gl.addColorStop(1, 'rgba(255,240,205,0)');
     ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(X, Y, Z * 1.7, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(220,235,255,.45)'; ctx.fillRect(X - Z * 0.18, Y - Z * 0.03, Z * 0.36, Z * 0.06);
+    ctx.fillStyle = CREAM; ctx.fillRect(X - Z * 0.2, Y - Z * 0.04, Z * 0.4, Z * 0.08); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.strokeRect(X - Z * 0.2, Y - Z * 0.04, Z * 0.4, Z * 0.08);
   });
   D.props.forEach((pr) => drawProp(pr, sx(pr.x) + Z / 2, sy(pr.y) + Z / 2, Z));
+  // the four doors: cream with a question mark, green EXIT once the plan shows the way, a red cross on the rest
   EXITS.forEach((e, i) => {
-    const X = sx(e.x), Y = sy(e.y), lit = sim.planFound && i === sim.trueExit, dim = sim.planFound && !lit;
-    ctx.fillStyle = lit ? `rgba(255,230,128,${0.5 + 0.35 * Math.sin(t / 160)})` : dim ? 'rgba(255,90,90,.3)' : 'rgba(255,210,63,.26)';
-    ctx.fillRect(X + Z * 0.1, Y + Z * 0.1, Z * 0.8, Z * 0.8); ctx.strokeStyle = lit ? TAPE_HI : dim ? ALARM : TAPE; ctx.lineWidth = 2.5; ctx.strokeRect(X + Z * 0.1, Y + Z * 0.1, Z * 0.8, Z * 0.8);
-    ctx.fillStyle = lit ? '#120E18' : dim ? ALARM : TAPE; ctx.font = big(Math.max(10, Z * 0.36)); ctx.textAlign = 'center'; ctx.fillText(lit ? 'EXIT' : dim ? 'NO' : '?', X + Z / 2, Y + Z * 0.64);
+    const X = sx(e.x), Y = sy(e.y), lit = sim.planFound && i === sim.trueExit, no = sim.planFound && !lit, d = Z * 0.1, s2 = Z - d * 2;
+    if (lit) { ctx.fillStyle = `rgba(91,227,138,${(0.28 + 0.18 * Math.sin(t / 160)).toFixed(3)})`; ctx.beginPath(); ctx.arc(X + Z / 2, Y + Z / 2, Z * 0.95, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = lit ? GREEN : no ? '#4A3A5E' : CREAM; ctx.fillRect(X + d, Y + d, s2, s2);
+    ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.strokeRect(X + d, Y + d, s2, s2);
+    if (no) {
+      ctx.strokeStyle = ALARM; ctx.lineWidth = Math.max(2, Z * 0.1); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(X + Z * 0.3, Y + Z * 0.3); ctx.lineTo(X + Z * 0.7, Y + Z * 0.7); ctx.moveTo(X + Z * 0.7, Y + Z * 0.3); ctx.lineTo(X + Z * 0.3, Y + Z * 0.7); ctx.stroke(); ctx.lineCap = 'butt';
+    } else {
+      ctx.fillStyle = INK; ctx.font = big(Math.max(9, Z * (lit ? 0.36 : 0.56))); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(lit ? 'EXIT' : '?', X + Z / 2, Y + Z / 2 + 1); ctx.textBaseline = 'alphabetic';
+    }
   });
-  ctx.fillStyle = 'rgba(152,162,184,.25)'; ctx.fillRect(sx(ENTRANCE.x) + Z * 0.15, sy(ENTRANCE.y) + Z * 0.15, Z * 0.7, Z * 0.7);
+  { // where you came in: a mat
+    const X = sx(ENTRANCE.x), Y = sy(ENTRANCE.y);
+    ctx.fillStyle = 'rgba(255,248,236,.16)'; ctx.fillRect(X + Z * 0.14, Y + Z * 0.14, Z * 0.72, Z * 0.72);
+    ctx.strokeStyle = 'rgba(255,248,236,.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.strokeRect(X + Z * 0.14, Y + Z * 0.14, Z * 0.72, Z * 0.72); ctx.setLineDash([]);
+  }
   for (const it of sim.items) if (!it.got) drawItem(it, sx(it.x + 0.5), sy(it.y + 0.5), Z, t);
+  // the guards' torches: flat comic beams with halftone in them
   for (const gd of sim.guards) {
     if (gd.stun > 0 || gd.out) continue;
-    const [dx, dy] = DIRS[gd.dir], X = sx(gd.x), Y = sy(gd.y);
-    const grad = ctx.createRadialGradient(X, Y, Z * 0.2, X + dx * Z * 2, Y + dy * Z * 2, Z * 2.8);
-    grad.addColorStop(0, gd.chase > 0 ? 'rgba(255,90,90,.3)' : 'rgba(255,230,128,.22)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + (dx * 4 - dy * 1.4) * Z, Y + (dy * 4 + dx * 1.4) * Z); ctx.lineTo(X + (dx * 4 + dy * 1.4) * Z, Y + (dy * 4 - dx * 1.4) * Z); ctx.closePath(); ctx.fill();
+    const [dx, dy] = DIRS[gd.dir], X = sx(gd.x), Y = sy(gd.y), ch = gd.chase > 0;
+    const beam = () => { ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + (dx * 4 - dy * 1.4) * Z, Y + (dy * 4 + dx * 1.4) * Z); ctx.lineTo(X + (dx * 4 + dy * 1.4) * Z, Y + (dy * 4 - dx * 1.4) * Z); ctx.closePath(); };
+    const grad = ctx.createRadialGradient(X, Y, Z * 0.2, X, Y, Z * 4.3);
+    grad.addColorStop(0, ch ? 'rgba(255,90,90,.42)' : 'rgba(255,210,63,.36)'); grad.addColorStop(1, ch ? 'rgba(255,90,90,.04)' : 'rgba(255,210,63,.04)');
+    beam(); ctx.fillStyle = grad; ctx.fill();
+    ctx.save(); beam(); ctx.clip(); dots(0.16); ctx.fillRect(X - Z * 5, Y - Z * 5, Z * 10, Z * 10); ctx.globalAlpha = 1; ctx.restore();
   }
   const rows = new Map(); const put = (y, fn) => { const k = Math.floor(y); if (!rows.has(k)) rows.set(k, []); rows.get(k).push(fn); };
-  for (const gd of sim.guards) if (!gd.out) put(gd.y, () => drawGuard(sx(gd.x), sy(gd.y), Z * 0.95, gd.dir, gd.chase > 0, gd.stun > 0, t));
+  for (const gd of sim.guards) if (!gd.out) put(gd.y, () => drawGuard(sx(gd.x), sy(gd.y), Z * 1.02, gd.dir, gd.chase > 0, gd.stun > 0, t));
   if (P.dir) lastFace = P.dir; const facing = P.dir || P.want || lastFace;
-  put(P.y, () => drawThief(sx(P.x), sy(P.y), Z * 0.95, facing, P.dir !== 0, P.carrying, t));
+  put(P.y, () => drawThief(sx(P.x), sy(P.y), Z * 1.02, facing, P.dir !== 0, P.carrying, t));
   for (let y = 0; y < GH; y++) {
     for (let x = 0; x < GW; x++) if (g[y][x] !== 0) {
-      const X = sx(x), Y = sy(y);
-      // cinder block: a dark face, a lit top, a shaded right edge
-      ctx.fillStyle = '#1E2433'; ctx.fillRect(X, Y + Z - HZ, Z + 1, HZ); ctx.fillStyle = '#3A4258'; ctx.fillRect(X, Y - HZ, Z + 1, Z);
-      ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(X, Y - HZ, Z + 1, Z * 0.14);
-      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(X + Z - Z * 0.14, Y - HZ, Z * 0.14, Z);
-      ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(X, Y - HZ + Z * 0.48, Z + 1, 1);
-      ctx.strokeStyle = 'rgba(150,165,195,.55)'; ctx.lineWidth = 1.2; ctx.strokeRect(X + 0.6, Y - HZ + 0.6, Z - 0.2, Z - 0.2);
+      const X = sx(x), Y = sy(y), T = Y - HZ;
+      // a wall: a flat lit top, a darker face below it, ink only where it meets the floor
+      ctx.fillStyle = WALL_FACE; ctx.fillRect(X, T + Z, Z + 1, HZ);
+      ctx.fillStyle = WALL_TOP; ctx.fillRect(X, T, Z + 1, Z);
+      ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fillRect(X, T, Z + 1, Math.max(1, Z * 0.1));
+      ctx.fillStyle = 'rgba(18,14,24,.18)'; ctx.fillRect(X, T + Z * 0.5, Z + 1, 1);
+      ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.lineCap = 'square'; ctx.beginPath();
+      if (!isWall(x, y - 1)) { ctx.moveTo(X, T); ctx.lineTo(X + Z, T); }
+      if (!isWall(x - 1, y)) { ctx.moveTo(X, T); ctx.lineTo(X, T + Z + (isWall(x, y + 1) ? 0 : HZ)); }
+      if (!isWall(x + 1, y)) { ctx.moveTo(X + Z, T); ctx.lineTo(X + Z, T + Z + (isWall(x, y + 1) ? 0 : HZ)); }
+      if (!isWall(x, y + 1)) { ctx.moveTo(X, T + Z); ctx.lineTo(X + Z, T + Z); ctx.moveTo(X, T + Z + HZ); ctx.lineTo(X + Z, T + Z + HZ); }
+      ctx.stroke(); ctx.lineCap = 'butt';
     }
     (rows.get(y) || []).forEach((fn) => fn());
   }
-  // lights off, but the floor is a dim outline so the plan always reads
+  // lights off, but the floor stays a dim plan so it always reads
   if (!light || light.width !== cv.width || light.height !== cv.height) { light = document.createElement('canvas'); light.width = cv.width; light.height = cv.height; lctx = light.getContext('2d'); }
   lctx.setTransform(DPR, 0, 0, DPR, 0, 0); lctx.globalCompositeOperation = 'source-over';
   lctx.clearRect(0, 0, W, H);
-  lctx.fillStyle = 'rgba(3,4,8,.42)'; lctx.fillRect(0, 0, W, H); lctx.globalCompositeOperation = 'destination-out';
-  const PX = sx(P.x), PY = sy(P.y), [fx, fy] = DIRS[facing];
+  lctx.fillStyle = 'rgba(10,5,26,.42)'; lctx.fillRect(0, 0, W, H); lctx.globalCompositeOperation = 'destination-out';
+  const PX = sx(P.x), PY = sy(P.y), [fx0, fy0] = DIRS[facing];
   let gr = lctx.createRadialGradient(PX, PY, 0, PX, PY, Z * 1.8); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = gr; lctx.beginPath(); lctx.arc(PX, PY, Z * 1.8, 0, Math.PI * 2); lctx.fill();
   const reach = Z * 5, spread = Z * 1.6; gr = lctx.createRadialGradient(PX, PY, Z * 0.3, PX, PY, reach); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-  lctx.fillStyle = gr; lctx.beginPath(); lctx.moveTo(PX, PY); lctx.lineTo(PX + fx * reach - fy * spread, PY + fy * reach + fx * spread); lctx.lineTo(PX + fx * reach + fy * spread, PY + fy * reach - fx * spread); lctx.closePath(); lctx.fill();
+  lctx.fillStyle = gr; lctx.beginPath(); lctx.moveTo(PX, PY); lctx.lineTo(PX + fx0 * reach - fy0 * spread, PY + fy0 * reach + fx0 * spread); lctx.lineTo(PX + fx0 * reach + fy0 * spread, PY + fy0 * reach - fx0 * spread); lctx.closePath(); lctx.fill();
   for (const gd of sim.guards) { if (gd.stun > 0 || gd.out) continue; const [dx, dy] = DIRS[gd.dir], GX = sx(gd.x), GY = sy(gd.y); gr = lctx.createRadialGradient(GX, GY, Z * 0.2, GX, GY, Z * 3.6); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = gr; lctx.beginPath(); lctx.moveTo(GX, GY); lctx.lineTo(GX + (dx * 3.6 - dy * 1.3) * Z, GY + (dy * 3.6 + dx * 1.3) * Z); lctx.lineTo(GX + (dx * 3.6 + dy * 1.3) * Z, GY + (dy * 3.6 - dx * 1.3) * Z); lctx.closePath(); lctx.fill(); }
   for (const it of sim.items) if (!it.got) { const X = sx(it.x + 0.5), Y = sy(it.y + 0.5); gr = lctx.createRadialGradient(X, Y, 0, X, Y, Z * 0.7); gr.addColorStop(0, 'rgba(0,0,0,.7)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = gr; lctx.beginPath(); lctx.arc(X, Y, Z * 0.7, 0, Math.PI * 2); lctx.fill(); }
   EXITS.forEach((e, i) => { if (!(sim.planFound && i === sim.trueExit)) return; const X = sx(e.x + 0.5), Y = sy(e.y + 0.5); gr = lctx.createRadialGradient(X, Y, 0, X, Y, Z * 1.6); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = gr; lctx.beginPath(); lctx.arc(X, Y, Z * 1.6, 0, Math.PI * 2); lctx.fill(); });
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(light, 0, 0); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  // where you are, always: on the whole floor a figure is a few pixels, so a ring marks you
-  if (!zoomIn) {
-    ctx.strokeStyle = 'rgba(255,230,128,.7)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(PX, PY, Z * (0.68 + 0.08 * Math.sin(t / 220)), 0, Math.PI * 2); ctx.stroke();
+  // where you are, always: a cyan ring (on the whole floor a figure is a few pixels)
+  {
+    const rr = Z * ((zoomIn ? 0.6 : 0.72) + 0.06 * Math.sin(t / 220));
+    ctx.strokeStyle = INK; ctx.lineWidth = zoomIn ? 3.5 : 4; ctx.beginPath(); ctx.arc(PX, PY, rr, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = CYAN; ctx.lineWidth = zoomIn ? 1.8 : 2; ctx.stroke();
   }
-  const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.34, W / 2, H / 2, Math.max(W, H) * 0.72);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.5)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-  if (sim.alarm > 0) { ctx.fillStyle = `rgba(255,90,90,${0.2 * sim.alarm})`; ctx.fillRect(0, 0, W, H); }
-  if (sim.note) { ctx.fillStyle = ALARM; ctx.font = font(800, Math.max(11, Z * 0.36)); ctx.textAlign = 'center'; ctx.fillText(sim.note.text, PX, PY - Z * 1.3); }
+  if (sim.alarm > 0) { ctx.fillStyle = `rgba(255,90,90,${(0.14 * sim.alarm).toFixed(3)})`; ctx.fillRect(bx0, by0, bw0, bh0); }
+  if (gog.blind > 0.01) { ctx.fillStyle = `rgba(232,255,238,${(gog.blind * 0.1).toFixed(3)})`; ctx.fillRect(bx0, by0, bw0, bh0); }
   ctx.restore();
-  if (gog.blind > 0.01) { ctx.fillStyle = `rgba(232,255,238,${(gog.blind * 0.1).toFixed(3)})`; ctx.fillRect(mapX0 - 5, mapY0 - 5, mapX1 - mapX0 + 10, mapY1 - mapY0 + 10); }
-  ctx.strokeStyle = 'rgba(255,210,63,.2)'; ctx.lineWidth = 1; ctx.strokeRect(mapX0 - 4.5, mapY0 - 4.5, mapX1 - mapX0 + 9, mapY1 - mapY0 + 9);
-  ctx.fillStyle = 'rgba(152,162,184,.5)'; ctx.font = font(800, 9); ctx.textAlign = 'left'; ctx.fillText('FLOOR PLAN', mapX0 + 6, mapY0 + 12);
+  ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(bx0, by0, bw0, bh0);
+  if (sim.alarm > 0) { // the frame flashes red while a guard has you
+    ctx.globalAlpha = Math.min(1, sim.alarm) * (0.55 + 0.45 * Math.sin(t / 90));
+    ctx.strokeStyle = ALARM; ctx.lineWidth = 4; rrect(bx0 - FR + 3, by0 - FR + 3, bw0 + FR * 2 - 6, bh0 + FR * 2 - 6, 8); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  // what just happened, in sound effects
+  const inX = (x) => Math.max(bx0 + 30, Math.min(bx0 + bw0 - 30, x));
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i], age = t - f.t0;
+    if (age > 950 || sim.state !== 'run') { fx.splice(i, 1); continue; }
+    const pop = age < 140 ? 0.55 + 0.6 * (age / 140) : age < 260 ? 1.15 - 0.15 * ((age - 140) / 120) : 1;
+    ctx.globalAlpha = age > 650 ? Math.max(0, 1 - (age - 650) / 300) : 1;
+    sfx(f.text, inX(sx(f.x)), Math.max(by0 + 16, sy(f.y) - Z * 1.25 - age * 0.018), Math.max(14, Math.min(24, Z * 0.7)) * pop, f.fill);
+    ctx.globalAlpha = 1;
+  }
+  if (sim.note) bubble(sim.note.text, PX, PY - Z * 0.75, Math.max(11, Math.min(14, Z * 0.42)), bx0 - FR, bx0 + bw0 + FR);
+  caption(bx0 - FR + 10, by0 - FR - 10, 'FLOOR PLAN', TAPE, 12);
   {
     const lab = zoomIn ? 'CLOSE · TAP FOR ALL' : 'ALL · TAP TO ZOOM';
-    ctx.font = font(800, 9); ctx.textAlign = 'right';
-    const tw = ctx.measureText(lab).width + 12;
-    ctx.fillStyle = 'rgba(5,7,12,.7)'; ctx.fillRect(mapX1 - tw - 4, mapY0 + 2, tw, 14);
-    ctx.strokeStyle = 'rgba(87,216,160,.3)'; ctx.lineWidth = 1; ctx.strokeRect(mapX1 - tw - 3.5, mapY0 + 2.5, tw - 1, 13);
-    ctx.fillStyle = zoomIn ? 'rgba(87,216,160,.95)' : 'rgba(152,162,184,.8)'; ctx.fillText(lab, mapX1 - 10, mapY0 + 12);
-    zoomHit = { x: mapX1 - tw - 8, y: mapY0 - 2, w: tw + 10, h: 22 };
+    ctx.font = font(900, 9); const tw = ctx.measureText(lab).width + 18, zx = bx0 + bw0 + FR - tw - 10, zy = by0 - FR - 9;
+    comicBox(zx, zy, tw, 18, zoomIn ? CYAN : CREAM, { r: 9, shadow: 2, line: 2 });
+    ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lab, zx + tw / 2, zy + 9.5); ctx.textBaseline = 'alphabetic';
+    zoomHit = { x: zx - 6, y: zy - 8, w: tw + 12, h: 34 };
   }
 
-  // ---- the top bar
+  // ---- the top: three comic badges (the ✕ keeps the corner)
   const top = hudT;
-  ctx.fillStyle = 'rgba(11,15,26,.94)'; ctx.fillRect(0, 0, W, top + 54);
-  ctx.textAlign = 'left'; ctx.fillStyle = TAPE_HI; ctx.font = big(26); ctx.fillText(pts(sim.banked), hudL, top + 33);
-  ctx.fillStyle = STONE; ctx.font = font(800, 9); ctx.fillText('EVIDENCE OUT', hudL, top + 47);
-  const midX = hudL + Math.max(110, ctx.measureText('EVIDENCE OUT').width + 40);
-  ctx.font = font(800, 10); ctx.fillStyle = PAPER;
-  ctx.fillText(`${sim.D.label.toUpperCase()} FLOOR · BREAK-IN ${Math.min(SPAWNS, sim.spawnNo + 1)} OF ${SPAWNS}`, midX, top + 28);
-  ctx.fillStyle = sim.planFound ? TAPE_HI : STONE;
-  ctx.fillText(sim.p.disguise > 0 ? `IN UNIFORM · ${Math.ceil(sim.p.disguise)}S` : sim.planFound ? 'WAY OUT KNOWN: THE LIT DOOR' : 'FIND THE FLOOR PLAN', midX, top + 44);
-  const tf = Math.max(0, sim.secs / sim.D.secs);
-  ctx.fillStyle = tf < 0.25 ? ALARM : TAPE; ctx.fillRect(0, top + 52, W * tf, 3);
-  ctx.textAlign = 'right'; ctx.fillStyle = tf < 0.25 ? ALARM : TAPE_HI; ctx.font = big(28); ctx.fillText(Math.ceil(Math.max(0, sim.secs)) + 's', W - Math.max(16, insR), top + 34);
+  const tf = Math.max(0, Math.min(1, sim.secs / sim.D.secs)), low = tf < 0.25;
+  const sTxt = pts(sim.banked); ctx.font = big(24); const sw = Math.max(112, ctx.measureText(sTxt).width + 24);
+  comicBox(hudL, top + 8, sw, 42, CREAM, { r: 10, shadow: 3 });
+  ctx.textAlign = 'left'; ctx.fillStyle = INK; ctx.fillText(sTxt, hudL + 11, top + 32);
+  ctx.fillStyle = MUTE; ctx.font = font(900, 8); ctx.fillText('EVIDENCE OUT', hudL + 11, top + 44);
+  const tw2 = 76, tx = W - Math.max(16, insR) - tw2;
+  comicBox(tx, top + 8, tw2, 42, low ? ALARM : CREAM, { r: 10, shadow: 3 });
+  ctx.textAlign = 'center'; ctx.fillStyle = INK; ctx.font = big(26); ctx.fillText(Math.ceil(Math.max(0, sim.secs)) + 's', tx + tw2 / 2, top + 33);
+  ctx.fillStyle = 'rgba(18,14,24,.16)'; rrect(tx + 9, top + 39, tw2 - 18, 5, 2.5); ctx.fill();
+  ctx.fillStyle = low ? INK : TAPE; rrect(tx + 9, top + 39, Math.max(5, (tw2 - 18) * tf), 5, 2.5); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.2; rrect(tx + 9, top + 39, tw2 - 18, 5, 2.5); ctx.stroke();
+  const nx = hudL + sw + 14, nw = Math.min(400, tx - 14 - nx);
+  if (nw > 110) {
+    comicBox(nx, top + 8, nw, 42, TAPE, { r: 5, shadow: 3 });
+    ctx.textAlign = 'left'; ctx.fillStyle = INK; ctx.font = big(16);
+    ctx.fillText(`${sim.D.label.toUpperCase()} FLOOR · BREAK-IN ${Math.min(SPAWNS, sim.spawnNo + 1)} OF ${SPAWNS}`, nx + 10, top + 27, nw - 20);
+    ctx.font = font(800, 10); ctx.fillStyle = sim.p.disguise > 0 ? '#1D3466' : INK;
+    ctx.fillText(sim.p.disguise > 0 ? `IN UNIFORM · ${Math.ceil(sim.p.disguise)}S · THEY LOOK RIGHT THROUGH YOU` : sim.planFound ? 'WAY OUT KNOWN: THE GREEN DOOR' : 'FIND THE FLOOR PLAN', nx + 10, top + 42, nw - 20);
+  }
 
   // ---- a pickup: the floor holds and you see what you found
+  const lowY = top + 56;
   if (sim.pickup) {
     const pk = sim.pickup, k = Math.min(1, pk.frames / 18), ease = 1 - Math.pow(1 - k, 3);
-    ctx.fillStyle = 'rgba(11,15,26,.74)'; ctx.fillRect(0, top + 54, W, H - top - 54);
-    const cx = W / 2, cy = top + 54 + (H - top - 54) / 2, Rr = Math.min(Z * 3.2, 70) * ease, ZZ = Math.min(Z, 22);
-    ctx.save(); ctx.translate(cx, cy - ZZ * 1.2); ctx.rotate(Math.sin(t / 400) * 0.04);
-    for (let i = 0; i < 6; i++) { const a = t / 600 + i * Math.PI / 3, rr = Rr * 0.8; ctx.fillStyle = `rgba(255,230,128,${0.5 + 0.4 * Math.sin(t / 120 + i)})`; ctx.beginPath(); ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr * 0.5, 3, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = '#1A2132'; ctx.beginPath(); ctx.ellipse(0, 0, Rr, Rr * 0.62, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = TAPE; ctx.lineWidth = 2.5; ctx.stroke();
-    drawItem(pk.item, 0, 0, Rr * 1.4, t);
+    dim(lowY);
+    const cx = W / 2, cy = lowY + (H - lowY) / 2, sc = Math.max(0.7, Math.min(1.15, (H - lowY) / 320)), Rb = 58 * sc * ease;
+    ctx.save(); ctx.translate(cx, cy - 46 * sc); ctx.rotate(Math.sin(t / 400) * 0.04);
+    if (Rb > 4) {
+      burst(0, 0, Rb * 1.12, TAPE, 16, t / 2400);
+      ctx.fillStyle = CREAM; ctx.beginPath(); ctx.arc(0, 0, Rb * 0.7, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+      drawItem(pk.item, 0, 0, Rb * 1.55, t);
+    }
     ctx.restore();
-    ctx.textAlign = 'center'; ctx.fillStyle = STONE; ctx.font = font(800, 11); ctx.fillText(ITEM_KINDS[pk.item.kind].label.toUpperCase(), cx, cy + ZZ * 1.4);
-    ctx.fillStyle = TAPE_HI; ctx.font = big(Math.max(30, ZZ * 1.4));
-    const shown = pk.cash ? '+' + pts(Math.round(pk.cash * Math.min(1, pk.frames / 40))) : pk.key ? 'The cage key' : pk.plan ? 'The floor plan' : pk.flash ? 'A road flare' : pk.cuffs ? 'Zip cuffs' : '';
-    ctx.fillText(shown, cx, cy + ZZ * 2.9);
-    ctx.fillStyle = PAPER; ctx.font = font(700, 12);
-    ctx.fillText(pk.key ? 'Opens the evidence cage.' : pk.plan ? 'The way out is lit on the plan.' : pk.flash ? 'Tap FLARE to blind the nearest guard for six seconds.'
-      : pk.cuffs ? 'Sneak up on a guard who hasn’t seen you and tap CUFF: then wear his uniform.' : 'Now get it out the right door.', cx, cy + ZZ * 3.7);
+    centerCaption(cx, cy + 22 * sc, ITEM_KINDS[pk.item.kind].label.toUpperCase(), CREAM, 13);
+    const shown = pk.cash ? '+' + pts(Math.round(pk.cash * Math.min(1, pk.frames / 40))).toUpperCase() : pk.key ? 'THE CAGE KEY!' : pk.plan ? 'THE FLOOR PLAN!' : pk.flash ? 'A ROAD FLARE!' : pk.cuffs ? 'ZIP CUFFS!' : '';
+    chroma(shown, cx, cy + 74 * sc, Math.round(36 * sc), TAPE_HI);
+    ctx.fillStyle = CREAM; ctx.font = font(700, 12); ctx.textAlign = 'center';
+    ctx.fillText(pk.key ? 'Opens the evidence cage.' : pk.plan ? 'The way out is lit green on the plan.' : pk.flash ? 'Tap FLARE to blind the nearest guard for six seconds.'
+      : pk.cuffs ? 'Sneak up on a guard who hasn’t seen you and tap CUFF: then wear his uniform.' : 'Now get it out the right door.', cx, cy + 98 * sc, W - 2 * Math.max(gutL(), gutR()));
   }
 
   // ---- menus drawn on the floor (with tap zones)
@@ -857,42 +967,43 @@ function draw() {
   // standing at a door: three of the four end the game, so it waits for your answer
   if (sim.state === 'run' && sim.atDoor >= 0 && !sim.pickup) {
     const lit = sim.planFound && sim.atDoor === sim.trueExit, known = sim.planFound && !lit;
-    const bw = Math.min(320, W - 40), bh = 132, bx = (W - bw) / 2, by = Math.min(H - bh - 110 - insB, top + 54 + (H - top - 54) * 0.5);
-    ctx.fillStyle = 'rgba(11,15,26,.95)'; ctx.fillRect(bx, by, bw, bh);
-    ctx.strokeStyle = lit ? TAPE_HI : known ? ALARM : TAPE; ctx.lineWidth = 2.5; ctx.strokeRect(bx, by, bw, bh);
+    const bw = Math.min(330, W - 40), bh = 140, bx = (W - bw) / 2, by = Math.min(H - bh - 110 - insB, lowY + (H - lowY) * 0.5);
+    comicBox(bx, by, bw, bh, CREAM, { r: 14, shadow: 5 });
     ctx.textAlign = 'center';
-    ctx.fillStyle = known ? ALARM : TAPE_HI; ctx.font = big(26);
-    ctx.fillText(lit ? 'The way out' : known ? 'Not this one' : 'A door', bx + bw / 2, by + 32);
-    ctx.fillStyle = STONE; ctx.font = font(800, 10);
-    ctx.fillText(lit ? 'THE FLOOR PLAN SAYS: THE LOADING DOCK' : known ? 'THE FLOOR PLAN RULED THIS ONE OUT' : 'ONE OF THE FOUR IS THE WAY OUT', bx + bw / 2, by + 50);
+    ctx.fillStyle = known ? '#C8262D' : lit ? '#1E8E4E' : INK; ctx.font = big(28);
+    ctx.fillText(lit ? 'THE WAY OUT!' : known ? 'NOT THIS ONE' : 'A DOOR…', bx + bw / 2, by + 34);
+    ctx.fillStyle = MUTE; ctx.font = font(800, 10);
+    ctx.fillText(lit ? 'THE FLOOR PLAN SAYS: THE LOADING DOCK' : known ? 'THE FLOOR PLAN RULED THIS ONE OUT' : 'ONE OF THE FOUR IS THE WAY OUT', bx + bw / 2, by + 52);
     const gw = (bw - 36) / 2;
     menuButton(bx + 12, by + 64, gw, 44, 'OPEN IT', lit || !sim.planFound); zone(bx + 12, by + 64, gw, 44, () => press());
     menuButton(bx + 24 + gw, by + 64, gw, 44, 'TURN BACK', known); zone(bx + 24 + gw, by + 64, gw, 44, () => { input.turn = ((lastFace + 1) % 4) + 1; });
-    ctx.fillStyle = STONE; ctx.font = font(800, 9); ctx.fillText('THE CLOCK IS STILL RUNNING', bx + bw / 2, by + bh - 9);
+    ctx.fillStyle = MUTE; ctx.font = font(800, 9); ctx.textAlign = 'center'; ctx.fillText('THE CLOCK IS STILL RUNNING', bx + bw / 2, by + bh - 11);
   }
   if (sim.state !== 'run') {
-    ctx.fillStyle = 'rgba(11,15,26,.84)'; ctx.fillRect(0, top + 54, W, H - top - 54);
-    const cx = W / 2, cy = top + 54 + (H - top - 54) / 2, small = font(700, Math.max(12, Math.min(15, W * 0.017)));
-    ctx.textAlign = 'center'; ctx.fillStyle = TAPE_HI; ctx.font = big(Math.max(34, Math.min(56, W * 0.06)));
+    dim(lowY);
+    const cx = W / 2, cy = lowY + (H - lowY) / 2;
+    const cw = Math.min(470, W - 2 * Math.max(gutL(), gutR()) - 24), ch = 78, cyy = cy - 6;
+    const card = (l1, l2) => {
+      comicBox(cx - cw / 2, cyy, cw, ch, CREAM, { r: 14, shadow: 5 });
+      ctx.textAlign = 'center'; ctx.fillStyle = INK; ctx.font = font(800, 14); ctx.fillText(l1, cx, cyy + 31, cw - 24);
+      if (l2) { ctx.fillStyle = MUTE; ctx.font = font(700, 13); ctx.fillText(l2, cx, cyy + 54, cw - 24); }
+    };
     const left = SPAWNS - sim.spawnNo;
     if (sim.state === 'ready') {
-      ctx.fillText(`Break-in 1 of ${SPAWNS}`, cx, cy - 30);
-      ctx.fillStyle = PAPER; ctx.font = small;
-      ctx.fillText(`${sim.D.label} floor · ${sim.guards.length} guard${sim.guards.length === 1 ? '' : 's'} on shift · ${sim.D.secs} seconds`, cx, cy + 2);
-      ctx.fillText('Bag the evidence, find the floor plan, and get out the right door.', cx, cy + 24);
-      ctx.fillStyle = TAPE; ctx.font = big(22); ctx.fillText('PRESS GO', cx, cy + 62);
+      chroma(`BREAK-IN 1 OF ${SPAWNS}`, cx, cyy - 22, Math.max(34, Math.min(50, W * 0.055)));
+      card(`${sim.D.label} floor · ${sim.guards.length} guard${sim.guards.length === 1 ? '' : 's'} on shift · ${sim.D.secs} seconds`, 'Bag the evidence, find the floor plan, and get out the right door.');
+      centerCaption(cx, cyy + ch + 16, 'PRESS GO ▸', TAPE, 18);
     } else if (sim.state === 'between') {
       const r = sim.results[sim.results.length - 1];
-      ctx.fillText(r.outcome === 'escaped' ? (r.cash ? `Out with ${pts(r.cash)}` : 'Out, empty-handed') : r.outcome === 'caught' ? 'Caught!' : 'Out of time', cx, cy - 30);
-      ctx.fillStyle = PAPER; ctx.font = small;
-      ctx.fillText(r.outcome === 'escaped' ? `${pts(sim.banked)} out the door so far.` : r.lost ? `You dropped ${pts(r.lost)} of evidence.` : 'Your bag was empty anyway.', cx, cy + 2);
-      ctx.fillText(`${left} break-in${left === 1 ? '' : 's'} left. A new floor, and one more guard on shift.`, cx, cy + 24);
-      ctx.fillStyle = TAPE; ctx.font = big(22); ctx.fillText('PRESS GO', cx, cy + 62);
+      const word = r.outcome === 'escaped' ? 'ESCAPED!' : r.outcome === 'caught' ? 'BUSTED!' : 'TIME!';
+      sfx(word, cx, cyy - 40, Math.max(30, Math.min(42, W * 0.045)), r.outcome === 'escaped' ? GREEN : r.outcome === 'caught' ? ALARM : '#FF9A3D', -0.06);
+      card(r.outcome === 'escaped' ? (r.cash ? `Out with ${pts(r.cash)}. ${pts(sim.banked)} out the door so far.` : `Out, empty-handed. ${pts(sim.banked)} out the door so far.`) : r.lost ? `You dropped ${pts(r.lost)} of evidence.` : 'Your bag was empty anyway.',
+        `${left} break-in${left === 1 ? '' : 's'} left. A new floor, and one more guard on shift.`);
+      centerCaption(cx, cyy + ch + 16, 'PRESS GO ▸', TAPE, 18);
     } else {
       const wrong = sim.results.some((r) => r.outcome === 'wrongExit');
-      ctx.fillText(wrong ? 'Wrong door!' : sim.banked ? `${pts(sim.banked)} out` : 'Nothing out', cx, cy - 18);
-      ctx.fillStyle = PAPER; ctx.font = small;
-      ctx.fillText(wrong ? `That was ${wrongRoom}. Everything in your bag is gone.` : 'That’s the haul.', cx, cy + 14);
+      sfx(wrong ? 'WRONG DOOR!' : sim.banked ? 'THAT’S THE HAUL!' : 'NOTHING OUT!', cx, cyy - 40, Math.max(30, Math.min(42, W * 0.045)), wrong ? ALARM : sim.banked ? TAPE : STONE, -0.06);
+      card(wrong ? `That was ${wrongRoom}. Everything in your bag is gone.` : `${pts(sim.banked)} out the door.`, wrong ? (sim.banked ? `${pts(sim.banked)} got out before that.` : '') : '');
     }
   }
   if (sim.state === 'run' && zoomHit) zone(zoomHit.x, zoomHit.y, zoomHit.w, zoomHit.h, () => { zoomIn = !zoomIn; });
@@ -926,7 +1037,7 @@ function start(d = diff) {
   sim = new Sim(seed, diff);
   syncFloor(); fit();
   runId = `${seed.toString(36)}${Date.now().toString(36)}`;
-  overAt = 0; wrongRoom = ''; zoomIn = false; camSet = false; dressKey = null;
+  overAt = 0; wrongRoom = ''; zoomIn = false; camSet = false; dressKey = null; fx.length = 0;
   input.dir = 0; input.goQ = 0; input.stick = null; input.turn = 0;
   prev = { state: 'ready', done: 0, alarm: 0, pickup: null, note: null, flashAt: 0, tookAt: 0 };
   acc = 0; last = performance.now();
@@ -988,7 +1099,7 @@ document.addEventListener('visibilitychange', () => { last = performance.now(); 
 
 // test hooks
 window.__heist = {
-  sim: () => sim, mode: () => mode, input, start, press, toMenu,
+  sim: () => sim, mode: () => mode, input, start, press, toMenu, zoom: (v) => { zoomIn = !!v; }, fx: () => fx.map((f) => f.text),
   results: () => showResults(),
 };
 

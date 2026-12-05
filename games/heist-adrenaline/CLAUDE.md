@@ -63,9 +63,22 @@ money: no buy-in, no tickets, no Stash; the lab wallet pays instead.
   best on that floor of 60 pts or more. Refs are the run id.
 - Bests per player per floor in `localStorage['heist-adrenaline.best.<handle>']`; sound and floor in
   `heist-adrenaline.prefs`.
-- Test hook: `window.__heist` (`sim()`, `mode()`, `input`, `start()`, `press()`, `results()`).
+- Test hook: `window.__heist` (`sim()`, `mode()`, `input`, `start()`, `press()`, `results()`, `zoom(on)`, `fx()`).
 - Not on the daily boards yet. The sim already replays from its input log, so a daily (one seed for everyone, the
   server replaying the log as it does Tough Sleddin's) would slot in: boards, a post, trophy art, `RUNS`.
+
+## The look
+
+Since Dec 4 2026 the lab's comic look (JC: "Redesign Heist Adrenaline to match the other game aesthetics"), all of it
+in `game.js` (the sim is untouched): the night with halftone dots behind everything; the floor plan a board in a
+frame like Goat Getaway's pen (indigo checker, flat slate walls inked only where they meet the floor, comic torch beams
+with halftone in them, cream doors: ? until the plan is read, then a green EXIT and red crosses); people and furniture
+with ink outlines (the thief in a beanie with green goggles as on the menu's picture, guards in blue, red once they've
+seen you with a "!" over them); the night vision a rounded panel with its caption tab; the numbers on a cream card;
+the top three badges (score, a yellow narration box, the clock that turns red); a yellow button and cream stick.
+Moments get sound-effect bursts (`sfx`, `fx` from the hooks in `tick()`: HEY!, FWOOSH!, SNIK!, WHITED OUT!; BUSTED!,
+ESCAPED!, TIME!, WRONG DOOR! between break-ins); "Locked" is a speech bubble. Kit: `comicBox`, `caption`, `chroma`,
+`burst`, `sfx`, `bubble`, `dots`. The lights-out mask stays (`rgba(10,5,26,.42)`): darkness is the game.
 
 ## Our own art
 
