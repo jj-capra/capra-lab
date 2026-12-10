@@ -36,6 +36,7 @@ export const EARN = {
   'color-by-numbers': { name: 'Color by Numbers', picture: { amber: 20, why: 'a finished picture' }, masterpiece: { shards: 1, why: 'a Paintbrush or Stained Glass picture' } },
   'sketchy':         { name: 'Sketchy', game: { amber: 25, why: 'a game with friends' }, win: { shards: 1, why: 'the top score' } },
   'ball-iq':         { name: 'Ball IQ', level: { amber: 20, why: 'a level played' }, perfect: { shards: 1, why: 'a perfect level (once per level)' } },
+  'you-toast':       { name: 'You Toast', heat: { amber: 20, why: 'a 60-second heat played' }, best: { shards: 1, why: 'a new best heat (100,000 pts or more)' } },
   'heist-adrenaline': { name: 'Heist Adrenaline', run: { amber: 20, why: 'a break-in played' }, best: { shards: 1, why: 'a new best haul out of the evidence room' } },
   'send-it':         { name: 'Send It!', flight: { amber: 20, why: 'a flight off the pier' }, best: { shards: 1, why: 'a new best distance' } },
   // IRL pays more (JC, Nov 14 2026: "this earns more Amber and other loot"), with its own daily cap

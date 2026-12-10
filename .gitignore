@@ -29,3 +29,4 @@ games/mind-heist/netlify/
 games/*/public/
 games/*/dist/
 games/*/server/data/
+public/you-toast/

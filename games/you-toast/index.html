@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<script src="/lab/fill.js"></script>
+<title>You Toast · Capra Lab</title>
+<meta name="description" content="A sea of toasters, sixty seconds, and a grand finale. Point the phone, blast the toast, then blast the pieces.">
+<meta name="theme-color" content="#16141F">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Capra Lab">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #120E18; --night: #16141F; --panel: #221B2E; --panel-2: #2C2339; --paper: #FFF8EC;
+    --dots: radial-gradient(rgba(255, 248, 236, 0.07) 1px, transparent 1.6px);
+    --tape: #FFD23F; --magenta: #FF3D8B; --cyan: #29D3F0; --green: #5BE38A; --red: #FF5A5A; --orange: #FF8A3D; --shadow: #05030A;
+    --display: Bangers, Impact, "Arial Narrow Bold", system-ui, sans-serif;
+    --sl: env(safe-area-inset-left); --sr: env(safe-area-inset-right); --st: env(safe-area-inset-top); --sb: env(safe-area-inset-bottom);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--night) var(--dots) 0 0 / 9px 9px; color: var(--paper);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--tape); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+
+  .stage { position: fixed; inset: 0 0 auto; height: var(--lab-h, 100%); overflow: hidden; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #safe { position: fixed; inset: 0; visibility: hidden; pointer-events: none; padding: var(--st) var(--sr) var(--sb) var(--sl); }
+  .layer { position: absolute; inset: 0; }
+  /* the live show keeps playing behind the menu and the results, dimmed */
+  .shade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(90% 80% at 50% 45%, rgba(22, 20, 31, 0.35), rgba(22, 20, 31, 0.78)); }
+
+  .bar { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: calc(var(--st) + 10px) max(16px, var(--sr)) 0 max(16px, var(--sl)); pointer-events: none; }
+  .bar > * { pointer-events: auto; }
+  .bar-right { display: flex; gap: 8px; }
+  .round-btn { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; padding: 0;
+    background: rgba(18, 14, 24, 0.72); border: 2px solid var(--shadow); font-family: var(--display); font-size: 22px; line-height: 1; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .round-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 58px; padding: 10px 26px; border-radius: 18px; text-decoration: none;
+    background: var(--tape); color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 5px 0 var(--shadow); font-size: 18px; font-weight: 800; letter-spacing: 0.02em; }
+  .btn:active { transform: translate(3px, 4px); box-shadow: 1px 1px 0 var(--shadow); }
+  .btn.alt { background: var(--panel); color: var(--paper); border-color: var(--shadow); }
+
+  /* ---------- the menu ---------- */
+  .menu { overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center;
+    padding: calc(var(--st) + 66px) max(16px, var(--sr)) calc(var(--sb) + 18px) max(16px, var(--sl)); }
+  .menu .col { display: contents; }
+  .title { margin: 0; text-align: center; font-family: var(--display); font-weight: 400; font-size: clamp(64px, 19vw, 120px); line-height: 0.84; letter-spacing: 0.04em;
+    color: var(--paper); text-shadow: 4px 0 var(--magenta), -4px 0 var(--cyan), 0 6px 0 var(--shadow); transform: rotate(-4deg); }
+  .title em { font-style: normal; color: var(--tape); display: block; }
+  .tag { margin: 0 auto; max-width: 440px; text-align: center; font-size: 15px; font-weight: 800; line-height: 1.38; color: rgba(255, 248, 236, 0.94); text-shadow: 0 2px 0 var(--shadow); }
+  .menu-card { width: 100%; max-width: 520px; display: grid; gap: 11px; padding: 14px; border-radius: 22px;
+    background: rgba(34, 27, 46, 0.94); border: 3px solid var(--ink); box-shadow: 5px 6px 0 var(--shadow); }
+  .label { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: 0.16em; color: rgba(255, 248, 236, 0.75); }
+  .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pick button { display: grid; gap: 2px; justify-items: center; padding: 10px 6px; border-radius: 14px; background: var(--panel); border: 2px solid var(--shadow); text-align: center; }
+  .pick button b { font-family: var(--display); font-weight: 400; font-size: 21px; letter-spacing: 0.05em; line-height: 1; }
+  .pick button span { font-size: 11px; font-weight: 800; color: rgba(255, 248, 236, 0.72); line-height: 1.25; }
+  .pick button[aria-pressed="true"] { background: var(--tape); color: var(--ink); border-color: var(--ink); box-shadow: 3px 4px 0 var(--shadow); }
+  .pick button[aria-pressed="true"] span { color: rgba(18, 14, 24, 0.75); }
+  .sens { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .sens .label { margin-right: 4px; }
+  .chipbtn { padding: 6px 11px; border-radius: 999px; background: var(--panel); border: 2px solid var(--shadow); font-size: 12px; font-weight: 800; }
+  .chipbtn[aria-pressed="true"] { background: var(--cyan); color: var(--ink); border-color: var(--ink); }
+  .menu .btn.go { width: 100%; font-family: var(--display); font-weight: 400; font-size: 32px; letter-spacing: 0.06em; min-height: 66px; }
+  .best-line { margin: 0; text-align: center; font-size: 13px; font-weight: 800; color: rgba(255, 248, 236, 0.85); }
+  .note { margin: 0; text-align: center; font-size: 12px; font-weight: 700; color: var(--tape); }
+  .note:empty { display: none; }
+
+  /* ---------- the heat (the canvas draws it all) ---------- */
+  .quit { position: absolute; z-index: 4; top: calc(var(--st) + 8px); left: max(12px, var(--sl)); background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 2px 3px 0 var(--shadow); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .quit:active { transform: translate(2px, 3px); box-shadow: none; }
+
+  /* ---------- results ---------- */
+  .results { overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: calc(var(--st) + 64px) max(16px, var(--sr)) calc(var(--sb) + 22px) max(16px, var(--sl)); }
+  .res-body { width: 100%; max-width: 560px; margin: 0 auto; display: grid; gap: 16px; }
+  .res-body .col { display: contents; }
+  .total { margin: 0; text-align: center; font-family: var(--display); font-weight: 400; line-height: 0.9; letter-spacing: 0.04em; }
+  .total small { display: block; font-family: Inter, system-ui, sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; color: var(--tape); }
+  .total span { display: block; font-size: clamp(60px, 17vw, 104px); text-shadow: 4px 0 var(--magenta), -4px 0 var(--cyan), 0 6px 0 var(--shadow); }
+  .total i { display: inline-block; margin-top: 6px; padding: 4px 14px; border-radius: 8px; background: var(--tape); color: var(--ink); border: 3px solid var(--ink); box-shadow: 3px 4px 0 var(--shadow); font-style: normal; font-size: 24px; transform: rotate(-2deg); }
+  .total em { display: inline-block; margin: 6px 0 0 8px; padding: 4px 12px; border-radius: 999px; background: var(--magenta); color: var(--ink); border: 2px solid var(--ink); font-style: normal; font-family: Inter, system-ui, sans-serif; font-size: 13px; font-weight: 800; vertical-align: middle; }
+  .rows { display: grid; gap: 8px; }
+  .row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 16px; background: rgba(34, 27, 46, 0.94); border: 2px solid var(--shadow); }
+  .row i { font-style: normal; font-size: 24px; }
+  .row b { font-family: var(--display); font-weight: 400; font-size: 20px; letter-spacing: 0.04em; line-height: 1; }
+  .row small { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: rgba(255, 248, 236, 0.72); }
+  .row strong { font-family: var(--display); font-weight: 400; font-size: 26px; letter-spacing: 0.03em; font-variant-numeric: tabular-nums; color: var(--tape); }
+  .res-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .paid { margin: 0; text-align: center; font-size: 13px; font-weight: 700; color: rgba(255, 248, 236, 0.82); }
+  .paid:empty { display: none; }
+
+  /* ---------- how to play ---------- */
+  .sheet { position: fixed; inset: 0 0 auto; height: var(--lab-h, 100%); z-index: 40; display: grid; place-items: center; padding: calc(var(--st) + 16px) max(16px, var(--sr)) calc(var(--sb) + 16px) max(16px, var(--sl)); background: rgba(5, 3, 10, 0.75); }
+  .sheet-card { width: 100%; max-width: 500px; max-height: 100%; overflow: auto; padding: 20px 18px; border-radius: 20px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 5px 6px 0 var(--shadow); }
+  .sheet-card h2 { margin: 0 0 10px; font-family: var(--display); font-weight: 400; font-size: 32px; letter-spacing: 0.04em; }
+  .sheet-card ol { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 7px; font-size: 15px; font-weight: 600; line-height: 1.4; }
+  .sheet-card .btn { width: 100%; }
+
+  /* Sideways (JC, Nov 15 2026: "All games need to maximize viewport in landscape mode"): the title on the left, the card
+     on the right; the results in two columns. The heat itself fills whatever shape the screen is. */
+  @media (orientation: landscape) and (min-width: 600px) {
+    .menu { flex-direction: row; align-items: center; justify-content: center; gap: 34px; padding-top: calc(var(--st) + 58px); }
+    .menu .col { display: grid; gap: 12px; width: min(46%, 540px); align-content: center; min-width: 0; }
+    .title { font-size: clamp(56px, 9vw, 130px); text-align: left; }
+    .tag { text-align: left; margin: 0; }
+    .res-body { max-width: 1180px; grid-template-columns: 1fr 1fr; column-gap: 28px; align-items: start; }
+    .res-body .col { display: grid; gap: 12px; align-content: start; min-width: 0; }
+    .total span { font-size: clamp(56px, 8vw, 100px); white-space: nowrap; }
+  }
+  @media (orientation: landscape) and (max-height: 430px) {
+    .menu-card { gap: 8px; padding: 12px; }
+    .menu .btn.go { min-height: 56px; font-size: 28px; }
+    .pick button { padding: 7px 6px; }
+    .tag { font-size: 14px; }
+    .row { padding: 8px 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="cv" aria-label="A sea of toasters"></canvas>
+  <div class="shade" id="menuShade"></div>
+
+  <!-- the menu, over the live show -->
+  <section class="layer menu" id="menu">
+    <div class="col">
+      <h1 class="title">YOU <em>TOAST!</em></h1>
+      <p class="tag">A sea of toasters glowing red, sixty seconds, and a grand finale. Blast the toast, then blast the pieces.</p>
+    </div>
+    <div class="col">
+      <div class="menu-card">
+        <p class="label">AIM WITH</p>
+        <div class="pick">
+          <button type="button" data-aim="motion" aria-pressed="true"><b>📱 THE PHONE</b><span>Point it to aim, tap anywhere to blast</span></button>
+          <button type="button" data-aim="touch" aria-pressed="false"><b>👆 YOUR FINGER</b><span>Tap right on the toast</span></button>
+        </div>
+        <div class="sens" id="sensRow">
+          <p class="label">SPEED</p>
+          <button class="chipbtn" type="button" data-sens="0">Slow</button>
+          <button class="chipbtn" type="button" data-sens="1">Easy</button>
+          <button class="chipbtn" type="button" data-sens="2">Quick</button>
+          <button class="chipbtn" type="button" data-sens="3">Zippy</button>
+          <button class="chipbtn" type="button" id="invertBtn">Flip up/down</button>
+        </div>
+        <button class="btn go" id="goBtn" type="button">🍞 START THE HEAT</button>
+        <p class="best-line" id="bestLine"></p>
+        <p class="note" id="motionNote"></p>
+      </div>
+    </div>
+  </section>
+  <header class="bar" id="menuBar">
+    <capra-lab-chip></capra-lab-chip>
+    <div class="bar-right">
+      <button class="round-btn" id="soundBtn" type="button" aria-label="Sound" aria-pressed="true"></button>
+      <button class="round-btn" id="helpBtn" type="button" aria-label="How to play">?</button>
+    </div>
+  </header>
+
+  <button class="round-btn quit" id="quitBtn" type="button" aria-label="Leave the heat" hidden>✕</button>
+
+  <!-- the results -->
+  <section class="layer results" id="results" hidden>
+    <div class="res-body">
+      <div class="col">
+        <h2 class="total"><small>YOU TOAST · 60-SECOND HEAT</small><span id="resTotal"></span><i id="resTitle"></i><em id="resPb" hidden>NEW BEST!</em></h2>
+        <div class="rows" id="resRows"></div>
+        <p class="best-line" id="resBest"></p>
+      </div>
+      <div class="col">
+        <div class="res-actions">
+          <button class="btn" id="againBtn" type="button">🍞 Another heat</button>
+          <button class="btn alt" id="menuBtn" type="button">Menu</button>
+        </div>
+        <p class="paid" id="resPaid"></p>
+        <div id="resShare"></div>
+      </div>
+    </div>
+  </section>
+</div>
+<div id="safe"></div>
+
+<div class="sheet" id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
+  <div class="sheet-card">
+    <h2 id="helpTitle">HOW TO TOAST</h2>
+    <ol>
+      <li><b>A sea of toasters.</b> Each one glows red right before it pops.</li>
+      <li><b>Aim with the phone:</b> turn it left and right, tilt it up and down, and tap anywhere to blast. Hold to keep blasting. The crosshair stops at the edge of the screen, so turn past the edge to bring it back. Or pick <b>Your finger</b> and tap right on the toast.</li>
+      <li><b>Toast breaks like extra crisp toast.</b> Blast the pieces again while they spin, then the bits. Smaller pieces and farther toast pay more.</li>
+      <li><b>Combos:</b> keep hitting to climb to x5. A miss drops it back to nothing. Hit several at once for DOUBLE!, TRIPLE! and more.</li>
+      <li><b>Crumbs pile up</b> in the toasters and start little fires. Flaming toast pays double.</li>
+      <li><b>Golden slices</b> pay a fortune. <b>Loaves</b> go up and burst into a ring of toast like fireworks: snipe one before it bursts.</li>
+      <li><b>Toast coming right at you?</b> Blast it before it smacks the screen.</li>
+      <li>Sixty seconds, building to the grand finale. By the end it's raining toast.</li>
+    </ol>
+    <button class="btn" id="helpClose" type="button">Let's toast</button>
+  </div>
+</div>
+
+<script src="/lab/chip.js" defer></script>
+<script src="/lab/share.js" defer></script>
+<script src="/lab/wallet.js" type="module"></script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

@@ -243,6 +243,15 @@ async function buildSketchy() {
   console.log('built public/sketchy/');
 }
 
+/* You Toast: a sea of toasters, a 60-second heat of toast fireworks, aimed by pointing the phone (Dec 9 2026). No server. */
+async function buildYouToast() {
+  const game = path.join(ROOT, 'games', 'you-toast'), out = path.join(ROOT, 'public', 'you-toast');
+  await fs.rm(out, { recursive: true, force: true });
+  await fs.mkdir(out, { recursive: true });
+  for (const f of ['index.html', 'game.js', 'logic.mjs', 'art.js', 'audio.js']) await fs.copyFile(path.join(game, f), path.join(out, f));
+  console.log('built public/you-toast/');
+}
+
 await buildPrimalSurvival();
 await buildMindHeist();
 await buildParTeeTime();
@@ -261,3 +270,4 @@ await buildToughSleddin();
 await buildHeistAdrenaline();
 await buildBallIQ();
 await buildSketchy();
+await buildYouToast();
