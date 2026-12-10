@@ -5,9 +5,13 @@
 import * as L from './logic.mjs';
 import * as A from './art.js';
 import { Sound } from './audio.js';
+import { createScene } from './scene.js';
 
 const $ = (id) => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
+// the world is drawn in 3D on #gl (scene.js); #cv on top carries the score, the words and the crosshair
+let S = null;
+try { S = createScene($('gl')); } catch (e) { $('glNote').hidden = false; }
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
@@ -17,39 +21,35 @@ const bestKey = () => `you-toast.best.${(player() || {}).handle || 'guest'}`;
 const prefs = Object.assign({ sound: true, aim: 'motion', sens: 2, invert: false, swap: false, seen: false }, store.get('you-toast.prefs', {}));
 const savePrefs = () => store.set('you-toast.prefs', prefs);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const R = Math.random, clamp = L.clamp, lerp = L.lerp, TAU = Math.PI * 2;
+const R = Math.random, clamp = L.clamp, lerp = L.lerp, TAU = Math.PI * 2, SLICE = L.slicePoly();
 const { INK, CREAM, TAPE, TAPE_HI, PINK, CYAN, GREEN, ALARM, ORANGE, MUTE, font, big } = A;
 
 /* ======================================================================= the screen and the art */
-// quality steps down by itself if the phone struggles (the finale spams hundreds of things at once)
-const Q = [{ dpr: 1.25, parts: 420, smoke: false, pools: false }, { dpr: 1.6, parts: 850, smoke: true, pools: true }, { dpr: 2, parts: 1400, smoke: true, pools: true }];
+// quality steps down by itself if the phone struggles (the finale spams hundreds of things at once): the 3D picture's
+// resolution and bloom, how many sparks and crumbs, smoke
+const Q = [{ dpr: 1, parts: 480, smoke: false }, { dpr: 1.5, parts: 900, smoke: true }, { dpr: 2, parts: 1500, smoke: true }];
 let q = 2, W = 1, H = 1, DPR = 1, V = L.view(800, 400), ins = { t: 0, r: 0, b: 0, l: 0 };
-let ART = null, SKY = null, MOON = null, HILLS = null, GROUND = null, gctx = null;
+let ART = null;
 function readSafe() { const s = getComputedStyle($('safe')); ins = { t: parseFloat(s.paddingTop) || 0, r: parseFloat(s.paddingRight) || 0, b: parseFloat(s.paddingBottom) || 0, l: parseFloat(s.paddingLeft) || 0 }; }
 function fit() {
   const r = stage.getBoundingClientRect();
   W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
-  DPR = Math.min(Q[q].dpr, window.devicePixelRatio || 1);
+  DPR = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   V = L.view(W, H); readSafe();
-  SKY = A.bakeSky(W, Math.ceil(V.hy)); MOON = A.bakeMoon(Math.round(Math.min(W, H) * 0.055)); HILLS = A.bakeHills(W, Math.round(H * 0.08));
-  GROUND = document.createElement('canvas'); GROUND.width = W; GROUND.height = Math.max(1, Math.ceil(H - V.hy)); gctx = GROUND.getContext('2d');
+  if (S) { S.setQuality(q, Math.min(Q[q].dpr, window.devicePixelRatio || 1)); S.setView(V, Math.min(Q[q].dpr, window.devicePixelRatio || 1)); }
   if (!aim.has) { aim.x = W / 2; aim.y = H * 0.42; }
   aim.x = clamp(aim.x, 0, W); aim.y = clamp(aim.y, 0, H);
 }
 new ResizeObserver(() => fit()).observe(stage);
 window.addEventListener('orientationchange', () => setTimeout(fit, 250));
 function bakeArt() {
-  ART = {
-    toasters: A.bakeToasters(), toast: A.bakeToast(), loaf: A.bakeLoaf(), sparks: A.bakeSparks(),
-    glowWarm: A.bakeGlow('rgba(255,236,190,1)', 'rgba(255,140,50,.55)'), glowHot: A.bakeGlow('rgba(255,200,140,1)', 'rgba(255,60,20,.6)'),
-    glowGold: A.bakeGlow('rgba(255,255,230,1)', 'rgba(255,210,63,.6)'), glowWhite: A.bakeGlow('rgba(255,255,255,1)', 'rgba(255,248,236,.5)'),
-  };
+  ART = { glowGold: A.bakeGlow('rgba(255,255,230,1)', 'rgba(255,210,63,.6)') };
 }
 // words and numbers are baked once and reused (text with an outline is slow to draw hundreds of times)
 const wordCache = new Map();
 function word(text, size, o = {}) {
-  const k = `${text}|${size}|${o.color || ''}|${o.burst || ''}|${o.chroma ? 1 : 0}|${o.plain ? 1 : 0}`;
+  const k = `${text}|${size}|${o.color || ''}|${o.burst || ''}|${o.chroma ? 1 : 0}|${o.plain ? 1 : 0}|${o.glow || ''}`;
   let c = wordCache.get(k);
   if (!c) { if (wordCache.size > 320) wordCache.clear(); c = A.bakeWord(text, size, o); wordCache.set(k, c); }
   return c;
@@ -63,7 +63,7 @@ const C = { x: 0, z: 0, h: 2, fm: 1, vx: 0, vz: 0, vh: 0, vfm: 0, punch: 0 };
 const aim = { x: 400, y: 160, has: false, recoil: 0, lock: false };
 const input = { down: false, nextAuto: 0, pointerAim: false };
 let stats = null;
-const fx = { floats: [], words: [], rings: [], streaks: [], lens: [], banner: null, bannerQ: [], flash: 0, flashCol: '#FFFFFF', shake: 0, sky: 0, big: null, lastWord: 0, lastPopWord: 0 };
+const fx = { floats: [], words: [], rings: [], streaks: [], lens: [], bursts: [], banner: null, bannerQ: [], flash: 0, flashCol: '#FFFFFF', shake: 0, sky: 0, big: null, lastWord: 0, lastPopWord: 0 };
 const newStats = () => ({ score: 0, shown: 0, combo: 0, comboT: 0, bestCombo: 0, shots: 0, hits: 0, smashed: 0, air: 0, flaming: 0, golden: 0, loaves: 0, fires: 0, lobs: 0, splats: 0,
   segs: Array.from({ length: 6 }, () => ({ shots: 0, hits: 0, pts: 0 })) });
 const seg = () => stats.segs[clamp(Math.floor(T / 10), 0, 5)];
@@ -74,8 +74,10 @@ function makeWorld(seed, demo) {
   const show = demo ? [] : L.makeShow(seed, field, V);
   const evq = show.map((e) => ({ ...e, ws: e.t - (e.warm || 0) })).sort((a, b) => a.ws - b.ws);
   const byZone = Array.from({ length: L.ZONES }, (_, z) => field.filter((t) => t.zone === z && t.kind !== 'mega'));
-  return { seed, demo, field, show, volleys: show.filter((e) => e.kind === 'volley'), evq, evI: 0, pending: [], flyers: [], parts: [],
+  const w = { seed, demo, field, show, volleys: show.filter((e) => e.kind === 'volley'), evq, evI: 0, pending: [], flyers: [], parts: [],
     zones: Array.from({ length: L.ZONES }, () => ({ crumbs: 0 })), byZone, demoNext: 0, demoShell: 3, demoShot: 0 };
+  if (S) S.build(field);
+  return w;
 }
 const heatClock = () => (world && world.demo ? 24 : T);
 // a toaster is on fire until its fire time (0 means it never caught; the clock runs negative in the countdown)
@@ -114,7 +116,7 @@ function shadeNow() {
   return r < 0.25 ? 0 : r < 0.5 ? 1 : r < 0.75 ? 2 : 3;
 }
 function newSlice(o) {
-  const f = { kind: 'slice', level: 0, rot: (R() - 0.5) * 0.5, vr: (R() < 0.5 ? -1 : 1) * (1.5 + R() * 4.5), flip: 0, vf: (R() < 0.5 ? -1 : 1) * (2 + R() * 8),
+  const f = { kind: 'slice', level: 0, rot: (R() - 0.5) * 0.5, vr: (R() < 0.5 ? -1 : 1) * (1.5 + R() * 4.5), flip: (R() - 0.5) * 0.6, vf: (R() < 0.5 ? -1 : 1) * (2 + R() * 8), yaw: (R() - 0.5) * 1.2, vyaw: (R() - 0.5) * 3,
     shade: shadeNow(), golden: false, flaming: false, lob: false, poly: null, cen: [0, 0], size: L.TOAST.w, born: T, sx: null, ...o };
   f.r = 0.52 * f.size;
   world.flyers.push(f);
@@ -136,13 +138,13 @@ function popToaster(tt, e) {
   if (p && p.s * L.widthOf(tt) > 30) { // a puff of steam and spring lines at the slot
     const ty = p.y - (L.TOASTER.h * sc - 0.5) * p.s;
     fx.rings.push({ x: p.x, y: ty, t0: performance.now(), r0: p.s * 0.15, r1: p.s * 0.75 * sc, col: 'rgba(255,248,236,.9)', life: 240, w: 2.5 });
-    for (let i = 0; i < 2; i++) smoke(tt.x + (R() - 0.5) * 0.3 * sc, L.TOASTER.h * sc + 0.05, tt.z, 0.7);
+    for (let i = 0; i < 2; i++) smoke(tt.x + (R() - 0.5) * 0.3 * sc, L.TOASTER.h * sc + 0.05, tt.z, 0.7, true);
   }
   if (!world.demo && p) {
     Sound.pop(clamp(p.x / W * 2 - 1, -1, 1), clamp(9 / p.d, 0.12, 1));
     if (p.s * 1.1 > 80 && T - fx.lastPopWord > 2.5 && R() < 0.3) { fx.lastPopWord = T; addWord('POP!', p.x, p.y - p.s * 0.9, CREAM, 22); }
   }
-  if (mega) { shakeIt(7); C.punch = 0.05; if (!world.demo) { Sound.boom(); if (p) addWord('MEGA POP!', p.x, p.y - p.s * 4.5, TAPE, 30, true); } }
+  if (mega) { burstLight(tt.x, 3.5, tt.z, '#ffb070', 160, 40); shakeIt(7); C.punch = 0.05; if (!world.demo) { Sound.boom(); if (p) addWord('MEGA POP!', p.x, p.y - p.s * 4.5, TAPE, 30, true); } }
 }
 function aimLob(f, hang) {
   const tz = C.z + 0.9; f.lobDX = (R() - 0.5) * 0.5; f.lobDY = (R() - 0.3) * 0.35; f.g = 5.5;
@@ -176,6 +178,7 @@ function burstLoaf(f, sniped) {
     if (!world.demo && (f.mega || sniped || R() < 0.4)) addWord(f.mega ? 'KA-BOOOM!' : sniped ? 'LOAF SNIPED!' : (R() < 0.5 ? 'KA-BOOM!' : 'FWOOMP!'), p.x, p.y - 20, f.mega ? TAPE : sniped ? PINK : CREAM, f.mega ? 44 : sniped ? 28 : 22, !!f.mega || sniped);
   }
   fx.sky = Math.max(fx.sky, f.mega ? 0.9 : 0.35); fx.skyCol = A.SPARK_COLORS[f.color];
+  burstLight(f.x, f.y, f.z, A.SPARK_COLORS[f.color], f.mega ? 260 : 70, f.mega ? 60 : 30);
   if (!world.demo) { Sound.boom(f.mega); shakeIt(f.mega ? 16 : 4); if (f.mega) flashIt(0.5, '#FFF2C8'); }
 }
 
@@ -191,9 +194,9 @@ function crumbs(x, y, z, n, shade, sp = 1) {
     w.parts.push({ k: 1, x, y, z, vx: Math.cos(a) * sp * (0.4 + R()), vy: (0.5 + R() * 1.4) * sp, vz: (R() - 0.5) * sp, g: 9 + z * 0.4, life: 1.6, age: 0, col: R() < 0.5 ? sh.crust : sh.inner, size: 0.03 + R() * 0.035, drag: 0.4 });
   }
 }
-function smoke(x, y, z, big = 1) {
+function smoke(x, y, z, big = 1, steam = false) {
   const w = world; if (!Q[q].smoke || w.parts.length >= Q[q].parts) return;
-  w.parts.push({ k: 2, x: x + (R() - 0.5) * 0.2, y, z, vx: (R() - 0.5) * 0.3, vy: 0.6 + R() * 0.5, vz: 0, g: 0, life: 1.6 + R(), age: 0, size: 0.18 * big, drag: 0.3 });
+  w.parts.push({ k: 2, x: x + (R() - 0.5) * 0.2, y, z, vx: (R() - 0.5) * 0.3, vy: (steam ? 1.1 : 0.6) + R() * 0.5, vz: 0, g: 0, life: (steam ? 0.9 : 1.6) + R(), age: 0, size: 0.18 * big, drag: 0.3, seed: R(), steam });
 }
 function ember(x, y, z) { spark(x + (R() - 0.5) * 0.2, y, z, (R() - 0.5) * 0.5, 0.8 + R() * 1.2, (R() - 0.5) * 0.3, R() < 0.5 ? 'orange' : 'red', 0.6 + R() * 0.5, -0.5, 0.06); }
 
@@ -269,7 +272,7 @@ function hitFly(f, quiet = false) {
   const pan = clamp(f.sx / W * 2 - 1, -1, 1);
   if (f.kind === 'loaf') burstLoaf(f, true); else breakFly(f, true);
   Sound.crunch(f.level, pan); Sound.ding(Math.min(13, Math.floor(stats.combo / 3)), pan);
-  if (f.golden) { Sound.sparkle(); addWord('GOLDEN SLICE!', f.sx, f.sy - 44, TAPE, 30, true); flashIt(0.12, '#FFE680'); }
+  if (f.golden) { burstLight(f.x, f.y, f.z, '#ffd27a', 40, 14); Sound.sparkle(); addWord('GOLDEN SLICE!', f.sx, f.sy - 44, TAPE, 30, true); flashIt(0.12, '#FFE680'); }
   if (f.lob) addWord(d < 5 ? 'POINT BLANK!' : 'DENIED!', f.sx, f.sy - 40, CYAN, 28, true);
   if (navigator.vibrate) try { navigator.vibrate(f.level === 0 ? 14 : 8); } catch { /* no buzz */ }
   return pts;
@@ -277,16 +280,15 @@ function hitFly(f, quiet = false) {
 // toast breaks like extra crisp toast: a slice into two or three pieces, a piece into two bits, a bit into crumbs
 function breakFly(f, scored) {
   f.dead = true;
-  const kids = L.shatter(f.poly || A.POLY, f.level, R);
+  const kids = L.shatter(f.poly || SLICE, f.level, R);
   const pc = f.cen || [0, 0], cr = Math.cos(f.rot), sr = Math.sin(f.rot);
   const kick = (1.3 + f.z * 0.085) * (f.size / L.TOAST.w > 1.2 ? 1.4 : 1);
   for (const poly of kids) {
     const cen = L.centroid(poly), dx = (cen[0] - pc[0]) * f.size, dy = (cen[1] - pc[1]) * f.size;
     const ox = dx * cr - dy * sr, oy = -(dx * sr + dy * cr), len = Math.hypot(ox, oy) || 1;
-    const baked = A.bakePiece(ART.toast[f.golden ? 4 : f.shade].front[0], poly, cen);
     world.flyers.push({ kind: f.level === 0 ? 'piece' : 'bit', level: f.level + 1, x: f.x + ox, y: f.y + oy, z: f.z, vx: f.vx * 0.45 + (ox / len) * kick * (0.8 + R() * 0.5),
-      vy: Math.max(f.vy * 0.35, 0) + (oy / len) * kick * 0.6 + kick * (0.7 + R() * 0.5), vz: f.vz * 0.5 + (R() - 0.5) * 0.6, g: f.g, rot: f.rot, vr: (R() - 0.5) * 16, flip: 0, vf: 0,
-      poly, cen, baked, shade: f.shade, golden: f.golden, flaming: f.flaming, size: f.size, r: L.radius(poly, cen) * f.size, born: T, sx: null });
+      vy: Math.max(f.vy * 0.35, 0) + (oy / len) * kick * 0.6 + kick * (0.7 + R() * 0.5), vz: f.vz * 0.5 + (R() - 0.5) * 0.6, g: f.g, rot: f.rot, vr: (R() - 0.5) * 16, flip: f.flip || 0, vf: (R() - 0.5) * 18, yaw: f.yaw || 0, vyaw: (R() - 0.5) * 10,
+      poly, cen, shade: f.shade, golden: f.golden, flaming: f.flaming, size: f.size, r: L.radius(poly, cen) * f.size, born: T, sx: null });
   }
   const sh = f.golden ? 4 : f.shade;
   crumbs(f.x, f.y, f.z, f.level === 2 ? 14 : 8, sh, 0.6 + f.z * 0.05);
@@ -334,7 +336,7 @@ function update(dt) {
         const e = { t: T + 0.55, kind: 'pop', id: tt.id, n: tt.kind === 'party' ? 2 : R() < 0.5 ? 2 : 1, warm: 0.55, hang: 1.8 + R() * 0.5, k: 0.55 + R() * 0.4, flaming: true };
         attach(e); tt.nextFirePop = T + L.FIRE.popEvery * (0.7 + R() * 0.6);
       }
-      tt.smokeT -= dt; if (tt.smokeT <= 0) { tt.smokeT = 0.18 + R() * 0.15; smoke(tt.x, L.TOASTER.h * L.scaleOf(tt) + 0.3, tt.z); if (R() < 0.5) ember(tt.x, L.TOASTER.h * L.scaleOf(tt), tt.z); }
+      tt.smokeT -= dt; if (tt.smokeT <= 0) { tt.smokeT = 0.2 + R() * 0.15; smoke(tt.x, L.TOASTER.h * L.scaleOf(tt) + 0.5, tt.z); if (R() < 0.3) ember(tt.x, L.TOASTER.h * L.scaleOf(tt), tt.z); }
     } else if (tt.fire && T > tt.fire) { tt.fire = 0; for (let i = 0; i < 4; i++) smoke(tt.x, L.TOASTER.h + 0.2, tt.z, 1.3); }
     tt.heat = h;
     const target = tt.pend ? 0 : 1; tt.lever += (target - tt.lever) * Math.min(1, dt * (target > tt.lever ? 30 : 7));
@@ -350,13 +352,13 @@ function update(dt) {
       const left = f.lobT - T;
       if (left > 0.12) { f.vx += ((C.x + f.lobDX - f.x) / left - f.vx) * Math.min(1, dt * 3); f.vz += ((C.z + 0.9 - f.z) / left - f.vz) * Math.min(1, dt * 3); }
     }
-    f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.rot += f.vr * dt; f.flip += f.vf * dt;
+    f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.rot += f.vr * dt; f.flip += f.vf * dt; f.yaw = (f.yaw || 0) + (f.vyaw || 0) * dt;
     if (f.kind === 'loaf') {
       if (R() < 0.8) spark(f.x + (R() - 0.5) * f.size * 0.3, f.y - f.size * 0.2, f.z, (R() - 0.5) * 0.4, -0.5 - R(), 0, R() < 0.5 ? 'gold' : 'white', 0.4 + R() * 0.3, 1, 0.06);
       if (f.vy <= 0) burstLoaf(f, false);
       continue;
     }
-    if (f.flaming && R() < 0.35) ember(f.x, f.y, f.z);
+    if (f.flaming && R() < 0.1) ember(f.x, f.y, f.z);
     if (f.lob && f.z - cz < 1.5) { lensSplat(f); continue; }
     if (f.y < -0.05) { f.dead = true; if (f.level === 0) flop(f); continue; }
     if (f.z - cz < L.NEAR) f.dead = true;
@@ -423,155 +425,30 @@ function direct(dt) {
 }
 
 /* ======================================================================= drawing */
-function renderGround(cm) {
-  const g = gctx, gw = GROUND.width, gh = GROUND.height, tile = 2.4;
-  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, gw, gh);
-  g.fillStyle = '#000';
-  const yOf = (z) => (cm.h * cm.f) / (z - cm.z);
-  const zNear = cm.z + cm.h * cm.f / gh, zFar = cm.z + 90;
-  for (let k = Math.floor(zNear / tile); k * tile < zFar; k++) {
-    if (k % 2) continue;
-    const a = Math.max(zNear, k * tile), b = (k + 1) * tile;
-    if (b <= a) continue;
-    const y0 = yOf(b), y1 = Math.min(gh, yOf(a)); g.fillRect(0, y0, gw, y1 - y0 + 0.5);
-  }
-  g.globalCompositeOperation = 'xor';
-  const dB = cm.h * cm.f / gh, half = (V.cx / cm.f) * dB + 6;
-  for (let j = Math.floor((cm.x - half) / tile); j * tile < cm.x + half; j++) {
-    if (j % 2) continue;
-    const x0 = j * tile, x1 = x0 + tile;
-    g.beginPath(); g.moveTo(V.cx, 0);
-    g.lineTo(V.cx + (x0 - cm.x) * cm.f / dB, gh); g.lineTo(V.cx + (x1 - cm.x) * cm.f / dB, gh); g.closePath(); g.fill();
-  }
-  g.globalCompositeOperation = 'source-in'; g.fillStyle = '#33255A'; g.fillRect(0, 0, gw, gh);
-  g.globalCompositeOperation = 'source-over';
-}
-function drawToaster(tt, cm, p) {
-  const sc = L.scaleOf(tt), set = ART.toasters[A.toasterKey(tt)];
-  const wpx = set.span * sc * p.s, hpx = (A.TOASTER_ART.top + A.TOASTER_ART.foot) * sc * p.s;
-  if (wpx < 3 || p.x + wpx < 0 || p.x - wpx > W) return;
-  const h = tt.heat;
-  const rattle = h > 0.8 && tt.pend ? Math.sin(T * 70 + tt.noise * 10) * (h - 0.8) * 0.06 * wpx : 0;
-  const js = 1 + 0.2 * Math.sin((1 - tt.jolt) * Math.PI * 3) * tt.jolt;
-  const x = p.x - wpx / 2 + rattle, top = A.TOASTER_ART.top * sc * p.s * js, y = p.y - top, hh = hpx * js;
-  const dev = wpx * DPR;
-  ctx.drawImage(A.mip(tt.loaded ? set.normal : set.empty, dev), x, y, wpx, hh);
-  if (h > 0.03 && wpx > 5) { ctx.globalAlpha = Math.min(1, h * 1.05); ctx.drawImage(A.mip(tt.loaded ? set.hot : set.hotEmpty, dev), x, y, wpx, hh); ctx.globalAlpha = 1; }
-  const hw = (tt.kind === 'party' ? 0.82 : 0.55) * sc;
-  if (wpx > 34) { // the lever: down while it toasts, it snaps up on the pop
-    const ly = p.y - lerp(0.26, 0.64, tt.lever) * sc * p.s * js, kw = 0.13 * sc * p.s, kh = 0.06 * sc * p.s;
-    ctx.fillStyle = '#2A2433'; A.rrect(ctx, p.x + (hw - 0.07 * sc) * p.s + rattle, ly - kh / 2, kw, kh, kh / 2); ctx.fill();
-    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, p.s * 0.02); ctx.stroke();
-  }
-  if (tt.pile > 4 && wpx > 16) { // crumbs piling up around it
-    const pw = wpx * Math.min(1.35, 0.35 + tt.pile / 45), ph = pw * 0.22;
-    ctx.fillStyle = '#9A6A35'; ctx.beginPath(); ctx.ellipse(p.x, p.y - ph * 0.2, pw / 2, ph / 2, 0, Math.PI, 0); ctx.lineTo(p.x + pw / 2, p.y); ctx.lineTo(p.x - pw / 2, p.y); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(0.8, p.s * 0.015); ctx.stroke();
-    ctx.fillStyle = '#C98F4A'; for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI + tt.noise; ctx.fillRect(p.x + Math.cos(a) * pw * 0.32, p.y - Math.abs(Math.sin(a)) * ph * 0.5 - 1, Math.max(1, p.s * 0.03), Math.max(1, p.s * 0.03)); }
-  }
-  // the hot glow over the slots, and fire
-  const slotY = y + (A.TOASTER_ART.top - 0.86) * sc * p.s * js;
-  if (h > 0.22 && wpx > 14) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, (h - 0.22) * 1.2); const gw2 = wpx * 1.1; ctx.drawImage(ART.glowHot, p.x - gw2 / 2, slotY - gw2 * 0.45, gw2, gw2 * 0.75); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-  if (burning(tt) && wpx > 6) {
-    const fs = Math.min(wpx * 0.55, 0.62 * sc * p.s), xs = tt.kind === 'party' ? [-0.42, 0.42] : [0];
-    for (const xo of xs) A.drawFlame(ctx, p.x + xo * sc * p.s, slotY + 0.04 * p.s, fs, T * (1 + tt.noise * 0.3), tt.noise * 20 + xo, clamp((T - (tt.fire - 11)) * 2, 0.3, 1));
-  }
-}
-function drawFlyer(f, cm) {
-  const p = L.project(cm, V, f.x, f.y, f.z);
-  if (!p) { f.sx = null; return; }
-  const sp = f.size * p.s;
-  f.sx = p.x; f.sy = p.y; f.d = p.d;
-  f.sr = Math.max(7, f.kind === 'slice' ? sp * 0.55 : f.kind === 'loaf' ? sp * 0.5 : f.r * p.s * 1.05);
-  if (p.x < -sp * 2 || p.x > W + sp * 2 || p.y < -sp * 2 || p.y > H + sp * 2) return;
-  const m = DPR;
-  if (f.flaming && f.kind === 'slice' && sp > 9) A.drawFlame(ctx, p.x, p.y + sp * 0.1, sp * 0.95, T * 1.3, f.born * 7, 1);
-  if (f.lob) { // INCOMING: a red ring that pulses as it closes in
-    const rr = sp * 0.75 + 6 + Math.sin(T * 18) * 3;
-    ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = ALARM; ctx.lineWidth = 2.5; ctx.stroke();
-    if (sp > 20) { const c = word('INCOMING!', 18, { color: ALARM }); ctx.drawImage(c, p.x - c.width / 2, p.y - rr - c.height); }
-  }
-  if (f.kind === 'slice') {
-    const set = ART.toast[f.golden ? 4 : f.shade], cf = Math.cos(f.flip), face = cf >= 0 ? set.front : set.back;
-    const span = A.TOAST_ART.span * sp, img = A.mip(face, span * m), sx = Math.max(0.12, Math.abs(cf));
-    const c = Math.cos(f.rot), s = Math.sin(f.rot);
-    ctx.setTransform(c * sx * m, s * sx * m, -s * m, c * m, (p.x + shk.x) * m, (p.y + shk.y) * m);
-    ctx.drawImage(img, -span / 2, -span / 2, span, span);
-    ctx.setTransform(m, 0, 0, m, shk.x * m, shk.y * m);
-    if (f.golden) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 + 0.3 * Math.sin(T * 10); ctx.drawImage(ART.glowGold, p.x - sp, p.y - sp, sp * 2, sp * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-  } else if (f.kind === 'loaf') {
-    const img = A.mip(ART.loaf, sp * m), hgt = sp * A.LOAF_ART.h / A.LOAF_ART.w, c = Math.cos(f.rot), s = Math.sin(f.rot);
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.45; ctx.drawImage(ART.glowGold, p.x - sp, p.y - sp, sp * 2, sp * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    ctx.setTransform(c * m, s * m, -s * m, c * m, (p.x + shk.x) * m, (p.y + shk.y) * m);
-    ctx.drawImage(img, -sp / 2, -hgt / 2, sp, hgt);
-    ctx.setTransform(m, 0, 0, m, shk.x * m, shk.y * m);
-  } else {
-    const b = f.baked, k = sp / A.TOAST_ART.px, c = Math.cos(f.rot), s = Math.sin(f.rot);
-    ctx.setTransform(c * m, s * m, -s * m, c * m, (p.x + shk.x) * m, (p.y + shk.y) * m);
-    ctx.drawImage(b.c, -b.cx * k, -b.cy * k, b.c.width * k, b.c.height * k);
-    ctx.setTransform(m, 0, 0, m, shk.x * m, shk.y * m);
-  }
-}
-const shk = { x: 0, y: 0 };
 function render(now) {
-  const cm = cam(), m = DPR, w = world;
-  fx.shake *= 0.88; shk.x = (R() - 0.5) * 2 * fx.shake; shk.y = (R() - 0.5) * 2 * fx.shake;
-  ctx.setTransform(m, 0, 0, m, 0, 0);
-  // the night
-  ctx.drawImage(SKY, 0, 0, W, V.hy + 1);
-  ctx.setTransform(m, 0, 0, m, shk.x * m, shk.y * m);
-  const mx = W * 0.8 - cm.x * 3, my = V.hy * 0.3; ctx.drawImage(MOON, mx - MOON.width / 2, my - MOON.height / 2);
-  const hc = heatClock(), seaH = L.seaHeat(hc), fires = w.field.reduce((n, t) => n + (burning(t) ? 1 : 0), 0);
-  if (fx.sky > 0.01) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fx.sky * 0.35; ctx.fillStyle = fx.skyCol || '#FFD23F'; ctx.fillRect(-20, -20, W + 40, V.hy + 20); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; fx.sky *= 0.9; }
-  const glow = ctx.createLinearGradient(0, V.hy - H * 0.22, 0, V.hy);
-  glow.addColorStop(0, 'rgba(255,90,40,0)'); glow.addColorStop(1, `rgba(255,110,40,${clamp(0.12 + seaH * 0.55 + fires * 0.025, 0, 0.75).toFixed(3)})`);
-  ctx.fillStyle = glow; ctx.fillRect(-20, V.hy - H * 0.22, W + 40, H * 0.22);
-  const hx = -(((cm.x * 14) % W) + W) % W; ctx.drawImage(HILLS, hx - W * 0.5, V.hy - HILLS.height + 2); ctx.drawImage(HILLS, hx + W * 1.5, V.hy - HILLS.height + 2);
-  // the floor: a diner checker running to the horizon
-  ctx.fillStyle = '#251A40'; ctx.fillRect(-20, V.hy, W + 40, H - V.hy + 20);
-  renderGround(cm); ctx.drawImage(GROUND, 0, V.hy);
-  const haze = ctx.createLinearGradient(0, V.hy, 0, V.hy + (H - V.hy) * 0.45);
-  haze.addColorStop(0, `rgba(120,46,90,${(0.95).toFixed(2)})`); haze.addColorStop(1, 'rgba(120,46,90,0)');
-  ctx.fillStyle = haze; ctx.fillRect(-20, V.hy, W + 40, (H - V.hy) * 0.45);
-  // light pools under the hot ones
-  const items = [];
-  for (const tt of w.field) {
-    const p = L.project(cm, V, tt.x, 0, tt.z); if (!p) continue;
-    const wpx = L.widthOf(tt) * p.s; if (p.x + wpx < -40 || p.x - wpx > W + 40) continue;
-    if (Q[q].pools && tt.heat > 0.12) {
-      const gw2 = wpx * (1.6 + tt.heat * 1.4) * (burning(tt) ? 1.5 : 1);
-      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(0.85, tt.heat * 0.55);
-      ctx.drawImage(burning(tt) ? ART.glowHot : ART.glowWarm, p.x - gw2 / 2, p.y - gw2 * 0.16, gw2, gw2 * 0.32);
-      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    }
-    items.push({ d: p.d, t: 0, o: tt, p });
+  const cm = cam(), w = world, m = DPR;
+  fx.shake *= 0.88;
+  for (let i = fx.bursts.length - 1; i >= 0; i--) { const b = fx.bursts[i], k = (now - b.t0) / 520; if (k >= 1) fx.bursts.splice(i, 1); else b.p = b.p0 * Math.pow(1 - k, 2); }
+  if (S) S.frame({ field: w.field, flyers: w.flyers, parts: w.parts, T, time: now / 1000, sea: L.seaHeat(heatClock()), cam: { x: C.x, z: C.z, h: C.h, fm: C.fm + C.punch },
+    shake: { x: (R() - 0.5) * fx.shake * 0.006, y: (R() - 0.5) * fx.shake * 0.006 }, flash: fx.sky, flashCol: fx.skyCol, bursts: fx.bursts });
+  fx.sky *= 0.9;
+  // where each slice is on the screen, for aiming
+  for (const f of w.flyers) {
+    const p = L.project(cm, V, f.x, f.y, f.z);
+    if (!p) { f.sx = null; continue; }
+    f.sx = p.x; f.sy = p.y; f.d = p.d;
+    f.sr = Math.max(7, f.kind === 'slice' ? f.size * p.s * 0.55 : f.kind === 'loaf' ? f.size * p.s * 0.5 : f.r * p.s * 1.05);
   }
-  for (const f of w.flyers) items.push({ d: f.z - cm.z, t: 1, o: f });
-  items.sort((a, b) => b.d - a.d);
-  for (const it of items) { if (it.t === 0) drawToaster(it.o, cm, it.p); else drawFlyer(it.o, cm); }
-  // particles: crumbs and smoke as they are, sparks as light
-  for (const p of w.parts) {
-    if (p.k === 0) continue;
-    const s = L.project(cm, V, p.x, p.y, p.z); if (!s) continue;
-    if (p.k === 1) { const z = Math.max(1.2, p.size * s.s); ctx.fillStyle = p.col; ctx.fillRect(s.x - z / 2, s.y - z / 2, z, z); }
-    else { const k = p.age / p.life, r = p.size * s.s * (1 + k * 2.2); ctx.globalAlpha = (1 - k) * 0.55; ctx.fillStyle = '#3B3249'; ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+  ctx.setTransform(m, 0, 0, m, 0, 0); ctx.clearRect(0, 0, W, H);
+  // toast coming right at you: a red ring that pulses as it closes in
+  for (const f of w.flyers) {
+    if (!f.lob || f.sx == null) continue;
+    const rr = f.sr * 1.35 + 6 + Math.sin(T * 18) * 3;
+    ctx.strokeStyle = 'rgba(18,14,24,.8)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(f.sx, f.sy, rr, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = ALARM; ctx.lineWidth = 2.5; ctx.stroke();
+    if (f.sr > 10) { const c = word('INCOMING!', 18, { color: ALARM }); ctx.drawImage(c, f.sx - c.width / 2, f.sy - rr - c.height); }
   }
-  ctx.globalCompositeOperation = 'lighter';
-  for (const p of w.parts) {
-    if (p.k !== 0) continue;
-    const s = L.project(cm, V, p.x, p.y, p.z); if (!s) { p.px = null; continue; }
-    const k = p.age / p.life, a = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3, z = Math.max(3, p.size * s.s * 2.2);
-    if (p.px != null && Math.abs(p.px - s.x) + Math.abs(p.py - s.y) > 2) {
-      ctx.strokeStyle = A.SPARK_COLORS[p.col] || '#FFD23F'; ctx.globalAlpha = a * 0.55; ctx.lineWidth = Math.max(1, z * 0.3);
-      ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(s.x, s.y); ctx.stroke();
-    }
-    ctx.globalAlpha = a; ctx.drawImage(ART.sparks[p.col] || ART.sparks.gold, s.x - z / 2, s.y - z / 2, z, z);
-    p.px = s.x; p.py = s.y;
-  }
-  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   drawEffects(now);
-  ctx.setTransform(m, 0, 0, m, 0, 0);
   drawLens(now);
   if (fx.flash > 0.01) { ctx.globalAlpha = fx.flash; ctx.fillStyle = fx.flashCol; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; fx.flash *= 0.86; }
   if (mode === 'count' || mode === 'play' || mode === 'end') drawHud(now);
@@ -581,19 +458,21 @@ function drawEffects(now) {
   for (let i = fx.rings.length - 1; i >= 0; i--) {
     const r = fx.rings[i], k = Math.max(0, (now - r.t0) / r.life); if (k >= 1) { fx.rings.splice(i, 1); continue; }
     const e = 1 - Math.pow(1 - k, 2), rad = lerp(r.r0, r.r1, e);
-    ctx.globalAlpha = (1 - k) * 0.9; ctx.strokeStyle = INK; ctx.lineWidth = r.w + 2; ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = r.col; ctx.lineWidth = r.w; ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (1 - k) * 0.75; ctx.strokeStyle = r.col; ctx.lineWidth = Math.max(1.5, r.w * 0.6 * (1 - k * 0.5)); ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
   // the butter blaster's streak
   for (let i = fx.streaks.length - 1; i >= 0; i--) {
     const s = fx.streaks[i], k = Math.max(0, (now - s.t0) / 110); if (k >= 1) { fx.streaks.splice(i, 1); continue; }
     const bx = input.pointerAim ? s.x : W / 2, by = input.pointerAim ? H + 20 : H + 10, a = 1 - k;
-    if (!input.pointerAim) {
-      const dx = s.x - bx, dy = s.y - by, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
-      ctx.globalAlpha = a; ctx.fillStyle = TAPE_HI; ctx.strokeStyle = INK; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(bx + nx * 9, by + ny * 9); ctx.lineTo(s.x + nx * 1.5, s.y + ny * 1.5); ctx.lineTo(s.x - nx * 1.5, s.y - ny * 1.5); ctx.lineTo(bx - nx * 9, by - ny * 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.globalCompositeOperation = 'lighter';
+    if (!input.pointerAim) { // a glowing tracer from the bottom of the screen
+      const dx = s.x - bx, dy = s.y - by, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, gr = ctx.createLinearGradient(bx, by, s.x, s.y);
+      gr.addColorStop(0, 'rgba(255,200,90,0)'); gr.addColorStop(0.7, `rgba(255,220,140,${(0.5 * a).toFixed(3)})`); gr.addColorStop(1, `rgba(255,250,230,${a.toFixed(3)})`);
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(bx + nx * 7, by + ny * 7); ctx.lineTo(s.x + nx * 1.2, s.y + ny * 1.2); ctx.lineTo(s.x - nx * 1.2, s.y - ny * 1.2); ctx.lineTo(bx - nx * 7, by - ny * 7); ctx.closePath(); ctx.fill();
     }
-    ctx.globalAlpha = a; ctx.fillStyle = CREAM; A.burstPath(ctx, s.x, s.y, 14 + k * 10, 8, k * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1;
+    const gz = 24 * (1 - k * 0.4); ctx.globalAlpha = a * 0.8; ctx.drawImage(ART.glowGold, s.x - gz / 2, s.y - gz / 2, gz, gz);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
   // points and words: pop in, float up, fade
   for (const list of [fx.floats, fx.words]) for (let i = list.length - 1; i >= 0; i--) {
@@ -607,15 +486,15 @@ function drawEffects(now) {
 }
 function drawLens(now) {
   for (let i = fx.lens.length - 1; i >= 0; i--) {
-    const l = fx.lens[i], age = Math.max(0, (now - l.t0) / 1000); if (age > 1.1) { fx.lens.splice(i, 1); continue; }
-    const k = Math.min(1, age / 0.08), size = lerp(60, Math.min(W, H) * l.s * 0.75, k), a = age < 0.45 ? 0.9 : 0.9 * (1 - (age - 0.45) / 0.65), y = l.y + Math.max(0, age - 0.25) * 160;
-    ctx.globalAlpha = a * 0.7;
-    ctx.fillStyle = '#FFE08A'; ctx.beginPath();
-    for (let j = 0; j < 14; j++) { const ang = (j / 14) * TAU, rr = size * (0.55 + 0.18 * Math.sin(j * 2.7 + l.rot * 9)); ctx.lineTo(l.x + Math.cos(ang) * rr, y + Math.sin(ang) * rr * 0.8); }
-    ctx.closePath(); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
-    ctx.save(); ctx.translate(l.x, y); ctx.rotate(l.rot); const img = A.mip(ART.toast[l.shade].front, size); ctx.globalAlpha = a; ctx.drawImage(img, -size * 0.6, -size * 0.6, size * 1.2, size * 1.2); ctx.restore();
-    ctx.globalAlpha = a; ctx.fillStyle = '#8A4A1C';
-    for (let j = 0; j < 22; j++) { const ang = j * 2.39, rr = size * (0.75 + (j % 5) * 0.12); ctx.fillRect(l.x + Math.cos(ang) * rr, y + Math.sin(ang) * rr * 0.8, 4 + (j % 3) * 2, 4 + (j % 3) * 2); }
+    const l = fx.lens[i], age = Math.max(0, (now - l.t0) / 1000); if (age > 1.3) { fx.lens.splice(i, 1); continue; }
+    const a = age < 0.5 ? 1 : 1 - (age - 0.5) / 0.8, size = Math.min(W, H) * l.s, slide = Math.max(0, age - 0.3) * 90;
+    if (!l.cracks) { const r = L.mulberry32(Math.floor(l.t0)); l.cracks = Array.from({ length: 9 }, (_, j) => { const ang = (j / 9) * TAU + r() * 0.5, pts = [[0, 0]]; let x = 0, y = 0; for (let k = 0; k < 5; k++) { const step = size * (0.08 + r() * 0.12); x += Math.cos(ang + (r() - 0.5) * 0.6) * step; y += Math.sin(ang + (r() - 0.5) * 0.6) * step; pts.push([x, y]); } return pts; }); l.bits = Array.from({ length: 26 }, () => [(r() - 0.5) * size * 1.1, (r() - 0.5) * size * 0.9, 3 + r() * 7, r()]); }
+    ctx.globalAlpha = a * 0.5; const sm = ctx.createRadialGradient(l.x, l.y + slide * 0.5, 0, l.x, l.y + slide * 0.5, size * 0.55);
+    sm.addColorStop(0, 'rgba(255,226,140,.75)'); sm.addColorStop(0.6, 'rgba(240,190,90,.35)'); sm.addColorStop(1, 'rgba(240,190,90,0)');
+    ctx.fillStyle = sm; ctx.beginPath(); ctx.ellipse(l.x, l.y + slide * 0.5, size * 0.55, size * 0.45, l.rot, 0, TAU); ctx.fill();
+    ctx.globalAlpha = a * 0.85; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.3;
+    for (const c of l.cracks) { ctx.beginPath(); c.forEach(([x, y], k) => (k ? ctx.lineTo(l.x + x, l.y + y) : ctx.moveTo(l.x + x, l.y + y))); ctx.stroke(); }
+    for (const [x, y, z, t] of l.bits) { ctx.globalAlpha = a; ctx.fillStyle = t < 0.5 ? '#7A4419' : '#C98A42'; ctx.beginPath(); ctx.ellipse(l.x + x, l.y + y + slide * (0.5 + t), z, z * 0.7, t * 6, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,240,200,.35)'; ctx.beginPath(); ctx.ellipse(l.x + x - z * 0.25, l.y + y + slide * (0.5 + t) - z * 0.25, z * 0.35, z * 0.22, t * 6, 0, TAU); ctx.fill(); }
     ctx.globalAlpha = 1;
   }
 }
@@ -712,7 +591,7 @@ function addFloat(text, x, y, pts, big) {
   if (fx.floats.length > 40) fx.floats.shift();
   const size = big ? 40 : pts >= 3000 ? 38 : pts >= 1000 ? 32 : pts >= 400 ? 27 : 22;
   const color = big ? TAPE : pts >= 3000 ? PINK : pts >= 1000 ? ORANGE : pts >= 400 ? TAPE : CREAM;
-  fx.floats.push({ c: word(text, size, { color, chroma: big || pts >= 3000 }), x: clamp(x, 40, W - 40), y: clamp(y, 30, H - 20), t0: performance.now(), life: big ? 1200 : 950, rise: big ? 60 : 46, rot: (R() - 0.5) * 0.2, sc: 1 });
+  fx.floats.push({ c: word(text, size, { color, chroma: big || pts >= 3000, glow: color }), x: clamp(x, 40, W - 40), y: clamp(y, 30, H - 20), t0: performance.now(), life: big ? 1200 : 950, rise: big ? 60 : 46, rot: (R() - 0.5) * 0.2, sc: 1 });
 }
 function addWord(text, x, y, color, size = 28, burst = false) {
   while (fx.words.length >= 5) fx.words.shift();
@@ -731,6 +610,8 @@ function bigWord(text, size, color) { addWord(text, W / 2, H * 0.36, color, size
 function banner(i) { fx.banner = { i, t0: performance.now() }; }
 // gentler for anyone whose phone asks for less motion
 const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.3 : 1;
+// a flash of real light in the 3D world: a burst, a mega pop, a golden slice
+function burstLight(x, y, z, col, p, dist) { fx.bursts.push({ x, y, z, col, p, p0: p, dist, t0: performance.now() }); if (fx.bursts.length > 4) fx.bursts.shift(); }
 const shakeIt = (a) => { fx.shake = Math.max(fx.shake, a * calm); };
 const flashIt = (a, col) => { fx.flash = Math.max(fx.flash, a * calm); fx.flashCol = col; };
 
@@ -861,7 +742,7 @@ function frame(now) {
   const real = Math.min(0.05, (now - last) / 1000); last = now;
   // the phone struggling? draw less
   frames++; if (real > 0.026) slow++;
-  if (frames >= 45) { if (slow > 20 && q > 0) { q--; fit(); } else if (slow < 3) { fastFor++; if (fastFor > 6 && q < Q.length - 1 && ins) { q++; fastFor = 0; fit(); } } else fastFor = 0; frames = 0; slow = 0; }
+  if (frames >= 45 && !window.__pinQ) { if (slow > 20 && q > 0) { q--; fit(); } else if (slow < 3) { fastFor++; if (fastFor > 8 && q < Q.length - 1) { q++; fastFor = 0; fit(); } } else fastFor = 0; frames = 0; slow = 0; }
   if (mode === 'end') { const e = (now - endAt) / 1000; timeScale = e < 1.3 ? 0.2 : Math.min(1, 0.2 + (e - 1.3) * 1.6); if (e > 4.2) showResults(); }
   else timeScale = 1;
   if (mode === 'count' && T >= 0) { mode = 'play'; Sound.tick(true); }
@@ -886,7 +767,7 @@ async function start() {
   wordCache.clear();
   world = makeWorld((Math.random() * 2 ** 31) >>> 0, false);
   stats = newStats(); runId = Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
-  Object.assign(fx, { floats: [], words: [], rings: [], streaks: [], lens: [], banner: null, bannerQ: [], flash: 0, shake: 0, sky: 0 });
+  Object.assign(fx, { floats: [], words: [], rings: [], streaks: [], lens: [], bursts: [], banner: null, bannerQ: [], flash: 0, shake: 0, sky: 0 });
   T = -L.COUNT_SECS; timeScale = 1; frame.lastN = 0; frame.lastTick = 0;
   Object.assign(C, { x: -3, z: -16, h: V.h * 4, fm: 0.85, vx: 0, vz: 0, vh: 0, vfm: 0, punch: 0 });
   aim.x = W / 2; aim.y = H * 0.42; aim.has = true; input.pointerAim = aimMode() === 'touch';

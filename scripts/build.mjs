@@ -248,7 +248,10 @@ async function buildYouToast() {
   const game = path.join(ROOT, 'games', 'you-toast'), out = path.join(ROOT, 'public', 'you-toast');
   await fs.rm(out, { recursive: true, force: true });
   await fs.mkdir(out, { recursive: true });
-  for (const f of ['index.html', 'game.js', 'logic.mjs', 'art.js', 'audio.js']) await fs.copyFile(path.join(game, f), path.join(out, f));
+  // the 3D show (Dec 9 2026): the game, its scene and three.js bundled into one module
+  await fs.copyFile(path.join(game, 'index.html'), path.join(out, 'index.html'));
+  const esbuild = await import('esbuild');
+  await esbuild.build({ entryPoints: [path.join(game, 'game.js')], bundle: true, minify: true, format: 'esm', target: ['safari15', 'chrome100'], outfile: path.join(out, 'game.js'), logLevel: 'warning', legalComments: 'none' });
   console.log('built public/you-toast/');
 }
 

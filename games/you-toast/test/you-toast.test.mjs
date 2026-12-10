@@ -85,5 +85,22 @@ ok(js.includes("motion.order = APPLE ? 'xyz' : 'std'") && js.includes('function 
 ok(EARN['you-toast'] && EARN['you-toast'].heat.amber > 0 && EARN['you-toast'].best.shards > 0, 'the wallet pays a heat and a best');
 ok(!/\b(meters?|metres?|km|kph|celsius)\b/i.test(js + html), 'US measures only');
 
+// ---- the 3D picture lines up with the game's aim
+const THREE = await import('three');
+const { aimCamera } = await import('../scene.js');
+for (const [W, H] of [[852, 393], [393, 852]]) {
+  const vv = L.view(W, H), camera = new THREE.PerspectiveCamera(40, 1, 0.08, 700), cam = { x: 1.3, z: 2.5, h: vv.h * 1.2, fm: 1.07 };
+  aimCamera(camera, vv, cam);
+  let worst = 0;
+  for (const [x, y, z] of [[0, 0, 8], [3, 2, 14], [-6, 4.5, 30], [1, 0.5, 6]]) {
+    const pg = L.project({ x: cam.x, z: cam.z, h: cam.h, f: vv.f * cam.fm }, vv, x, y, z), p3 = new THREE.Vector3(x, y, -z).project(camera);
+    worst = Math.max(worst, Math.hypot((p3.x + 1) / 2 * W - pg.x, (1 - p3.y) / 2 * H - pg.y));
+  }
+  ok(worst < 0.5, `${W}×${H}: the 3D camera draws every point where the game aims (worst ${worst.toFixed(3)} px)`);
+}
+const scene = readFileSync(new URL('../scene.js', import.meta.url), 'utf8');
+ok(js.includes("import { createScene } from './scene.js'") && /InstancedMesh/.test(scene) && /ExtrudeGeometry\(shapeOf\(f\.poly\)/.test(scene), 'a 3D world: instanced toasters, toast pieces cut along the cracks');
+ok(!/EffectComposer|UnrealBloom/.test(scene), 'no bloom pass (it washed out the chrome); glow halos instead');
+
 console.log(fails ? `\n${fails} FAILURE(S)` : '\nPASS  you toast: the sea, the show, crispy breaks, points, the lab');
 process.exit(fails ? 1 : 0);

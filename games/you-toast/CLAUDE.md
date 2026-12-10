@@ -18,20 +18,22 @@ game's name, its dog, or its look.
   (`launchFor`: the apex is a share of the sky above that toaster, gravity set from the hang time, so near and far toast
   fill the same sky and hang about as long), the show (`makeShow(seed, field)`), the toast's outline and how it cracks
   (`slicePoly`, `crack`, `shatter`), points, crumbs and fires, the share row and titles.
-- `art.js`: every drawing, baked once into canvases with half-size copies (`mips`/`mip`) so far toasters aren't
-  shimmering: the toasters (normal, empty, red-hot and red-hot empty for each kind; the heat is the hot copy drawn on
-  top at `alpha = heat`), toast in five shades plus golden, front and back, `bakePiece` (a piece is its own little
-  canvas cut from the slice's picture along the crack, inked all round), the loaf, glows, sparks, the butter moon, the
-  hills, `drawFlame` (live, it flickers), the comic kit and `bakeWord` (Bangers words and numbers baked once; game.js
-  caches them in `wordCache`).
+- `scene.js`: **the world, in 3D** (Dec 9 2026, JC: "I need this to be hyper-realistic. This isn't meeting the visual
+  standards of a game Gen Z kids are playing & coming back to for more"). three.js r186, bundled with the game by
+  `scripts/build.mjs` (esbuild, like Tough Sleddin). See "The 3D world" below.
+- `art.js`: the 2D side: the lab's colors and lettering, the comic kit the HUD is drawn with (`comicBox`, `burstPath`),
+  `bakeWord` (Bangers words and numbers baked once, with an optional glow; game.js caches them in `wordCache`), the
+  crumb and spark colors.
 - `audio.js`: all sound made in Web Audio: pops, the blaster, crunches (grains, higher for small bits), a chime per hit
   that climbs with the combo, multi arpeggios, loaf whoosh and firework boom with crackle, fire, the screen splat,
   countdown ticks, phase stabs, the buzzer, and a 16-step beat whose tempo (112 → 148) and layers grow with the phase.
   A compressor keeps the finale's spam in check; each kind of sound has a minimum gap. Every call is guarded.
 - `game.js`: the loop, the director camera, aiming, blasting, breaking, crumbs and fires, the HUD, results, the menu's
-  attract show. `index.html`: menu, help, results.
+  attract show. It hands the scene the field, the flying toast and the particles every frame (`S.frame`) and draws the
+  HUD on `#cv`, a transparent canvas over the 3D one (`#gl`). `index.html`: menu, help, results.
 - `test/you-toast.test.mjs`: the field, the show building (the last ten seconds over 5× the first), set pieces, one warm
-  per toaster at a time, seeds repeat, arcs stay on screen, cracks add back up and are rough, points, the share, lab rules.
+  per toaster at a time, seeds repeat, arcs stay on screen, cracks add back up and are rough, points, the share, lab rules,
+  and that the 3D camera draws every point within half a pixel of where the game aims (`aimCamera`).
 
 ## The heat
 
@@ -63,16 +65,42 @@ game's name, its dog, or its look.
   alight, at most `FIRE.max` burning at once (16 in the finale). A burning toaster pops on its own every ~1.8 s and its
   toast is flaming (double points, embers); fires burn 6 to 9 s.
 
-## The screen
+## The 3D world (`scene.js`)
 
-- Night sky with stars, the butter moon and hills, a diner-checker floor to the horizon (drawn with an xor trick on
-  its own canvas), orange horizon glow that grows with the heat and fires, light pools under hot toasters.
-- **The camera** (`camTarget`): drifts over the sea, flies in to a volley's zone (`zoneCenter`, 8.5 ft short of it),
-  pulls back wide and higher for the finale; springs, a punch on the Mega Toaster, shake on big hits and booms.
-- **HUD**: score (rolling), combo badge (x2 yellow → x5 pink, a cooling bar), the clock with a burning fuse under it
-  (red in the last ten seconds, ticks), the phase tag; upright the clock sits on the right. Words are capped at five on
-  screen and never over the top bar; combo tiers show under the combo badge (`hudWord`).
-- **Quality** steps itself down when frames run long (`Q`: canvas resolution, particle cap, smoke, light pools).
+- **Toasters** are built from parts (a rounded chrome or enamel body, a black base with feet, slot openings, a lever,
+  a browning dial, a red LED that lights while it toasts, the heating elements, two slices standing in the slots) and
+  drawn instanced: every part is one draw call for all 140. Chrome is a mirror (metalness 1, roughness 0.08), pastel
+  is clear-coated enamel, golden is gold. Heat is a per-toaster attribute: the elements glow dull red to orange
+  (`glowCol`), the body goes red-hot from the top down (`hot()` patches the material), and a soft glow halo sits over
+  the slots. Each toaster stands in a soft contact shadow, a warm light pool spreads on the floor as it heats, and its
+  crumb pile is a growing mound. Behind the field ~500 more toasters run out to the haze (`decor`), flickering with
+  `seaHeat`.
+- **Reflections** come from a made-up night (`env`, through PMREM): dark sky, the warm line of the glowing sea at the
+  horizon, the tile floor below, a cool softbox behind the camera and strip lights at the sides, so chrome has dark
+  faces and bright edges. Light: a dim hemisphere, the moon, a warm key light from behind the camera (so toast reads in
+  the dark) and a pool of six point lights the scene hands to the hottest, burning or just-popped toasters near the
+  camera and to bursts (`st.bursts`, from `burstLight` in game.js).
+- **Toast** is the game's slice outline extruded half an inch with a bevel: the faces carry a toast picture drawn on a
+  canvas (crust band, golden middle toasted darker at the edges, thousands of pores with lit lips, and a matching bump
+  map), the edge a crust texture; shades are a tint (`SHADE`). Whole slices are one instanced mesh; a piece or bit is
+  its own mesh, the crack polygon from `shatter` extruded the same way, so the picture lines up across the break and the
+  broken faces show crumb. Slices tumble in 3D (`rot`, `flip`, `yaw`). Gold slices are metal; a loaf is its own shape.
+- **Effects**: fire is a shader on a billboard (moving noise shaped into tongues, red edges, orange body, a yellow root),
+  sparks are billboards stretched along their path on screen, smoke is soft noise puffs, steam puffs at a pop, crumbs
+  are little lit chunks, halos add glow to slots, flames, gold, loaves and bursts. No bloom pass: it picked up every
+  chrome highlight and washed the picture out.
+- The floor is polished cream and charcoal tiles (canvas texture with a roughness map); fog fades the sea into warm haze;
+  the sky dome has the moon, twinkling stars and a horizon that warms with the show and flashes with every burst.
+- **The camera** is the game's pinhole camera exactly (`aimCamera`: level, frame shifted with `setViewOffset` so the
+  horizon sits where `view` puts it), so taps land where the toast is drawn. The director (`camTarget` in game.js)
+  drifts over the sea, flies in to a volley's zone (`zoneCenter`, 8.5 ft short of it), pulls back wide and higher for
+  the finale; springs, a punch on the Mega Toaster, shake on big hits and booms.
+- **HUD** (2D, on top): score (rolling), combo badge (x2 yellow → x5 pink, a cooling bar), the clock with a burning fuse
+  under it (red in the last ten seconds, ticks), the phase tag; upright the clock sits on the right. Points float up
+  glowing; words are capped at five on screen and never over the top bar; combo tiers show under the combo badge
+  (`hudWord`). A blast is a glowing tracer; toast to the lens cracks the glass, smears butter and sticks crumbs that slide.
+- **Quality** steps itself down when frames run long (`Q`: the 3D picture's resolution 2× → 1.5× → 1×, the particle
+  cap, smoke). `window.__pinQ` holds it for tests.
 
 ## Aiming
 
@@ -101,6 +129,7 @@ game's name, its dog, or its look.
 - Wallet (`you-toast` in `public/lab/wallet-catalog.mjs`): `heat` +20 amber, `best` +1 shard for a new best of
   100,000 or more. Refs are the run id.
 - Bests per player in `localStorage['you-toast.best.<handle>']` (`score`, `combo`); prefs in `you-toast.prefs`.
+- Scene test switches: `window.__noLights` (no point lights), `window.__dbg = { nosparks, nosmoke, nofire, nohalo, nodecals, noglow }`.
 - Test hook `window.__toast`: `start()`, `skipTo(t)` (runs the heat ahead without drawing), `autoplay(on, ms)` (blasts
   whatever is up), `shoot(x, y)`, `aim`, `motion`, `world()`, `stats()`, `q(level)`.
 - Not on the daily boards yet. The show comes from a seed, so a daily (one seed for everyone, the server checking a
