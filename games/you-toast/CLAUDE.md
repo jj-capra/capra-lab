@@ -80,7 +80,13 @@ game's name, its dog, or its look.
   gravity points, so it works upright, sideways, or flat like a remote: turning left/right is rotation around "up",
   tilting is rotation around the screen's right edge (made level). "Up" comes from the accelerometer, its sign learned
   from `deviceorientation` whenever those angles are usable (they lock up with the phone standing exactly sideways), or
-  guessed from how a phone is held. Tilting the top toward you aims up (like looking through a window); **Flip up/down**
+  guessed from how a phone is held. **The spin's order** (JC, Dec 9 2026: "Up and down is going left and right and right
+  and left is going up and down"): the standard (and Android) hands over alpha = spin around the screen's face, beta
+  around its width, gamma around its length; Safari on iPhone and iPad (every browser there) hands over x, y, z in
+  that order. `motion.order` starts from the phone's kind (`APPLE`) and `checkOrder` checks it: over each tenth of a
+  second gravity, seen from the phone, moves by -(spin × gravity), and only the right order agrees (a turn around
+  gravity leaves it still); four net votes the other way switch it. **Swap directions** forces the other order and
+  stops the check. Tilting the top toward you aims up (like looking through a window); **Flip up/down**
   reverses it. Speed: Slow / Easy / Quick / Zippy. The crosshair stops at the screen's edges, so turning past an edge
   recenters it. Tap anywhere to blast; hold to keep blasting (every 0.17 s). The crosshair turns pink and spins when
   it's over toast. iPhone asks for Motion & Orientation on START (both questions inside the tap); only a clear "denied"

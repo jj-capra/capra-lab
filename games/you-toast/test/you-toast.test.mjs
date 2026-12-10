@@ -81,6 +81,7 @@ ok(html.indexOf('<capra-lab-chip') > 0, 'the Capra Lab button on the main menu')
 ok(/@media \(orientation: landscape\) and \(min-width: 600px\)/.test(html), 'a sideways layout');
 ok(js.includes("CapraShare.text({ emoji: '🍞', game: 'You Toast'") && js.includes("CapraWallet.earn('you-toast', 'heat'"), 'results share and pay the lab way');
 ok(js.includes('DeviceMotionEvent.requestPermission') && js.includes("prefs.aim === 'motion'"), 'aims with the phone, asks the iPhone first, falls back to tapping');
+ok(js.includes("motion.order = APPLE ? 'xyz' : 'std'") && js.includes('function checkOrder') && html.includes('id="swapBtn"'), 'reads the iPhone\'s spin in its own order, checks it against gravity, and can be swapped by hand');
 ok(EARN['you-toast'] && EARN['you-toast'].heat.amber > 0 && EARN['you-toast'].best.shards > 0, 'the wallet pays a heat and a best');
 ok(!/\b(meters?|metres?|km|kph|celsius)\b/i.test(js + html), 'US measures only');
 

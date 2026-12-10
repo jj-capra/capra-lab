@@ -14,7 +14,7 @@ const store = {
 };
 function player() { try { const p = JSON.parse(localStorage.getItem('capra-lab.profile') || 'null'); return p && p.handle ? p : null; } catch { return null; } }
 const bestKey = () => `you-toast.best.${(player() || {}).handle || 'guest'}`;
-const prefs = Object.assign({ sound: true, aim: 'motion', sens: 2, invert: false, seen: false }, store.get('you-toast.prefs', {}));
+const prefs = Object.assign({ sound: true, aim: 'motion', sens: 2, invert: false, swap: false, seen: false }, store.get('you-toast.prefs', {}));
 const savePrefs = () => store.set('you-toast.prefs', prefs);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const R = Math.random, clamp = L.clamp, lerp = L.lerp, TAU = Math.PI * 2;
@@ -740,6 +740,30 @@ const flashIt = (a, col) => { fx.flash = Math.max(fx.flash, a * calm); fx.flashC
 // edge brings it back to where you're comfortable.
 const motion = { ok: false, asked: false, up: [0, 1, 0], orientUp: null, grav: null, gSign: 0, last: 0, yaw: 0, pitch: 0, seen: 0 };
 const D2R = Math.PI / 180;
+// Which order the phone hands over its spin in (JC, Dec 9 2026: "Up and down is going left and right"). The standard
+// says alpha is the spin around the screen's face (z), beta around its width (x), gamma around its length (y), and
+// Android does that; Safari on iPhone and iPad (so every browser there) hands them over as x, y, z instead. Start from
+// the phone's kind, then check it: the way gravity moves across the phone has to match the spin, and only one order
+// does. "Swap directions" on the menu overrides both.
+const APPLE = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+motion.order = APPLE ? 'xyz' : 'std'; motion.votes = APPLE ? 2 : -2; motion.win = null;
+const spinOf = (r, order) => (order === 'xyz' ? [r.alpha || 0, r.beta || 0, r.gamma || 0] : [r.beta || 0, r.gamma || 0, r.alpha || 0]);
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+function checkOrder(r, gv, dt) {
+  // over about an eighth of a second, gravity seen from the phone moves by -(spin × gravity): see which order agrees
+  const w = motion.win || (motion.win = { g0: gv, a: [0, 0, 0], b: [0, 0, 0], t: 0 });
+  for (const [k, order] of [['a', 'std'], ['b', 'xyz']]) { const c = cross3(spinOf(r, order), gv); for (let i = 0; i < 3; i++) w[k][i] -= c[i] * D2R * dt; }
+  w.t += dt;
+  if (w.t < 0.1) return;
+  const m = [gv[0] - w.g0[0], gv[1] - w.g0[1], gv[2] - w.g0[2]], mag = Math.hypot(...m);
+  // a turn around gravity leaves gravity still: the right order predicts that, the wrong one predicts a sweep
+  if (Math.max(mag, Math.hypot(...w.a), Math.hypot(...w.b)) > 0.04) {
+    const ea = Math.hypot(m[0] - w.a[0], m[1] - w.a[1], m[2] - w.a[2]), eb = Math.hypot(m[0] - w.b[0], m[1] - w.b[1], m[2] - w.b[2]);
+    if (ea < eb * 0.6) motion.votes = Math.max(-10, motion.votes - 1); else if (eb < ea * 0.6) motion.votes = Math.min(10, motion.votes + 1);
+    if (motion.votes >= 4) motion.order = 'xyz'; else if (motion.votes <= -4) motion.order = 'std';
+  }
+  motion.win = null;
+}
 function screenAxes() {
   const ang = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
   const a = ((ang % 360) + 360) % 360;
@@ -773,8 +797,9 @@ function onMotion(e) {
   const now = performance.now(), dt = motion.last ? clamp((now - motion.last) / 1000, 0, 0.05) : 0; motion.last = now;
   motion.ok = true; motion.seen = now;
   const ag = e.accelerationIncludingGravity;
-  if (ag && ag.x != null) { const n = Math.hypot(ag.x, ag.y, ag.z); if (n > 4) { const gv = [ag.x / n, ag.y / n, ag.z / n]; motion.grav = motion.grav ? motion.grav.map((v, i) => v * 0.8 + gv[i] * 0.2) : gv; const l = Math.hypot(...motion.grav) || 1; motion.grav = motion.grav.map((v) => v / l); } }
-  const w = [r.beta || 0, r.gamma || 0, r.alpha || 0], u = upNow();
+  if (ag && ag.x != null) { const n = Math.hypot(ag.x, ag.y, ag.z); if (n > 4) { const gv = [ag.x / n, ag.y / n, ag.z / n]; if (dt > 0 && !prefs.swap) checkOrder(r, gv, dt); motion.grav = motion.grav ? motion.grav.map((v, i) => v * 0.8 + gv[i] * 0.2) : gv; const l = Math.hypot(...motion.grav) || 1; motion.grav = motion.grav.map((v) => v / l); } }
+  const order = prefs.swap ? (APPLE ? 'std' : 'xyz') : motion.order;
+  const w = spinOf(r, order), u = upNow();
   const s = screenAxes(), sd = s[0] * u[0] + s[1] * u[1] + s[2] * u[2];
   let rx = s[0] - sd * u[0], ry = s[1] - sd * u[1], rz = s[2] - sd * u[2]; const rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
   let yaw = -(w[0] * u[0] + w[1] * u[1] + w[2] * u[2]), pitch = w[0] * rx + w[1] * ry + w[2] * rz;
@@ -933,10 +958,12 @@ function paintAim() {
   document.querySelectorAll('[data-sens]').forEach((el) => el.setAttribute('aria-pressed', String(Number(el.dataset.sens) === prefs.sens)));
   $('sensRow').hidden = prefs.aim !== 'motion';
   $('invertBtn').setAttribute('aria-pressed', String(!!prefs.invert));
+  $('swapBtn').setAttribute('aria-pressed', String(!!prefs.swap));
 }
 document.querySelectorAll('[data-aim]').forEach((el) => { el.onclick = () => { prefs.aim = el.dataset.aim; savePrefs(); Sound.unlock(); paintAim(); }; });
 document.querySelectorAll('[data-sens]').forEach((el) => { el.onclick = () => { prefs.sens = Number(el.dataset.sens); savePrefs(); paintAim(); }; });
 $('invertBtn').onclick = () => { prefs.invert = !prefs.invert; savePrefs(); paintAim(); };
+$('swapBtn').onclick = () => { prefs.swap = !prefs.swap; savePrefs(); paintAim(); };
 $('goBtn').onclick = () => { if (!prefs.seen) { prefs.seen = true; savePrefs(); openHelp(start); return; } start(); };
 $('againBtn').onclick = () => start();
 $('menuBtn').onclick = toMenu;
