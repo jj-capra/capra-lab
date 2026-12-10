@@ -49,7 +49,7 @@ function bakeArt() {
 // words and numbers are baked once and reused (text with an outline is slow to draw hundreds of times)
 const wordCache = new Map();
 function word(text, size, o = {}) {
-  const k = `${text}|${size}|${o.color || ''}|${o.burst || ''}|${o.chroma ? 1 : 0}`;
+  const k = `${text}|${size}|${o.color || ''}|${o.burst || ''}|${o.chroma ? 1 : 0}|${o.plain ? 1 : 0}`;
   let c = wordCache.get(k);
   if (!c) { if (wordCache.size > 320) wordCache.clear(); c = A.bakeWord(text, size, o); wordCache.set(k, c); }
   return c;
@@ -664,7 +664,7 @@ function drawHud(now) {
       const bw = W * 1.3, bh = 64;
       ctx.fillStyle = '#05030A'; ctx.fillRect(-bw / 2 + 5, -bh / 2 + 6, bw, bh);
       ctx.fillStyle = b.i === 4 ? PINK : TAPE; ctx.fillRect(-bw / 2, -bh / 2, bw, bh); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
-      const c = word(L.PHASES[b.i].name, 50, { color: INK }); const scl = Math.min(1, (W * 0.9) / c.width);
+      const c = word(L.PHASES[b.i].name, 50, { color: INK, plain: true }); const scl = Math.min(1, (W * 0.9) / c.width);
       ctx.drawImage(c, -c.width * scl / 2, -c.height * scl / 2 - 2, c.width * scl, c.height * scl);
       const s = word(L.PHASES[b.i].sub.toUpperCase(), 18, { color: CREAM }); const s2 = Math.min(1, (W * 0.9) / s.width);
       ctx.drawImage(s, -s.width * s2 / 2, bh / 2 + 4, s.width * s2, s.height * s2);

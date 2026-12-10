@@ -39,7 +39,7 @@ game's name, its dog, or its look.
 - **Phases** (`PHASES`): Warm Up 0, Golden Brown 12, Extra Crispy 25, Burnt! 38, Grand Finale 50, each with a tape banner
   and a brass stab; the toast gets darker with them (golden → toasted → crispy → burnt) and the whole sea glows redder
   (`seaHeat`).
-- **Pops** build by `RATE` (0.9 a second at the start to 28 a second at the end); every pop is scheduled ahead so its
+- **Pops** build by `RATE` (1.4 a second at the start to 28 a second at the end); every pop is scheduled ahead so its
   toaster glows red first (`warm`, 2.1 s early on down to about 1 s), rattles in the last moments, snaps its lever up
   and jolts. Set pieces are scheduled first so they keep their toasters: **volleys** (`VOLLEYS`: a zone goes off in a
   ripple, the camera flies in 1.5 s before), **toast at the lens** (from 18 s: it homes on the camera with a red

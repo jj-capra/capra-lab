@@ -288,7 +288,7 @@ export function bakeWord(text, size, o = {}) {
   }
   g.font = big(size); g.textAlign = 'center'; g.textBaseline = 'middle';
   const y = cy + size * 0.06;
-  if (!o.burst) { g.strokeStyle = INK; g.lineWidth = Math.max(3, size * 0.2); g.strokeText(text, cx, y); }
+  if (!o.burst && !o.plain) { g.strokeStyle = INK; g.lineWidth = Math.max(3, size * 0.2); g.strokeText(text, cx, y); }
   if (o.chroma) { const d = Math.max(1.5, size * 0.06); g.fillStyle = PINK; g.fillText(text, cx + d, y); g.fillStyle = CYAN; g.fillText(text, cx - d, y); }
   g.fillStyle = o.color || (o.burst ? INK : CREAM); g.fillText(text, cx, y);
   return c;

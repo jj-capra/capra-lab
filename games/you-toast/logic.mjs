@@ -92,7 +92,7 @@ export function launchFor(v, t, kApex, hang) {
 
 /* ======================================================================= the show: a fireworks show of toast */
 export const PHASES = [
-  { t: 0, name: 'WARM UP', sub: 'Tilt to aim · tap to blast' },
+  { t: 0, name: 'WARM UP', sub: 'Blast the toast before it lands' },
   { t: 12, name: 'GOLDEN BROWN', sub: 'Pieces can break again!' },
   { t: 25, name: 'EXTRA CRISPY', sub: 'Crumbs start fires: flaming toast pays double' },
   { t: 38, name: 'BURNT!', sub: 'Watch for toast coming at you' },
@@ -100,7 +100,7 @@ export const PHASES = [
 ];
 export const phaseAt = (t) => { let i = 0; while (i + 1 < PHASES.length && t >= PHASES[i + 1].t) i++; return i; };
 // pops a second, by the clock: a slow start, then it builds, then the finale spams
-export const RATE = [[0, 0.9], [6, 1.2], [12, 2.0], [20, 2.8], [25, 3.6], [32, 4.6], [38, 5.8], [44, 7.2], [50, 10], [54, 15], [57, 22], [59.5, 28], [60, 28]];
+export const RATE = [[0, 1.4], [6, 1.8], [12, 2.6], [20, 3.4], [25, 4.2], [32, 5.2], [38, 6.4], [44, 7.8], [50, 10.5], [54, 15], [57, 22], [59.5, 28], [60, 28]];
 export function rateAt(t) {
   if (t <= RATE[0][0]) return RATE[0][1];
   for (let i = 1; i < RATE.length; i++) if (t <= RATE[i][0]) { const [a, ra] = RATE[i - 1], [b, rb] = RATE[i]; return lerp(ra, rb, (t - a) / (b - a)); }
@@ -109,7 +109,7 @@ export function rateAt(t) {
 // the base glow of the whole sea: dull at the start, every toaster red in the finale
 export const seaHeat = (t) => clamp(0.04 + 0.22 * Math.pow(clamp(t / 50, 0, 1), 2) + (t > 50 ? 0.45 * clamp((t - 50) / 6, 0, 1) : 0), 0, 0.75);
 export const VOLLEYS = [9, 16.5, 23, 30, 36, 42, 47];      // a zone bursting at the seams; the camera flies in first
-export const MEGA_POPS = [51.5, 53.6, 57.0];               // the Mega Toaster joins the finale
+export const MEGA_POPS = [52.0, 53.8, 57.0];               // after the finale's banner has gone by               // the Mega Toaster joins the finale
 export const MEGA_SHELL = 55.6;                            // the grand finale shell: a whole loaf that bursts into a ring of toast
 export const ALL_POP = 58.3;                               // every toaster in sight pops at once
 export const GOLDEN_AT = [15, 33, 46];
