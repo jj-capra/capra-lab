@@ -227,6 +227,9 @@ async function buildHeistAdrenaline() {
   await fs.rm(out, { recursive: true, force: true });
   await fs.mkdir(out, { recursive: true });
   for (const f of ['index.html', 'game.js', 'sim.mjs', 'theme.mp3']) await fs.copyFile(path.join(game, f), path.join(out, f));
+  // the 3D floor plan (three.js, from node_modules) is bundled into one module; game.js loads it after the page is up
+  const esbuild = await import('esbuild');
+  await esbuild.build({ entryPoints: [path.join(game, 'floor3d.js')], bundle: true, minify: true, format: 'esm', target: ['safari15', 'chrome100'], outfile: path.join(out, 'floor3d.js'), logLevel: 'warning', legalComments: 'none' });
   console.log('built public/heist-adrenaline/');
 }
 

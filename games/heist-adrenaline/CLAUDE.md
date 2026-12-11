@@ -24,6 +24,9 @@ money: no buy-in, no tickets, no Stash; the lab wallet pays instead.
 - `test/heist-adrenaline.test.mjs`: the maze's own checks (every door and item reachable, guard counts, the item mix,
   deterministic replay, pickups hold the floor, a door waits for an answer, the cage needs the key, the uniform) plus
   the lab's (labels, `replayRun`, the wallet entry, the page's lab rules).
+- `floor3d.js`: the floor plan in 3D (three.js, bundled by the build): walls, furniture, the 3D thief and guards, the
+  street outside, lights and shadows. It draws under `game.js`'s canvas, never decides anything, and without WebGL the
+  comic plan draws as before.
 - Built by `scripts/build.mjs` (`buildHeistAdrenaline`) into `public/heist-adrenaline/`.
 
 ## The game
@@ -68,6 +71,19 @@ money: no buy-in, no tickets, no Stash; the lab wallet pays instead.
   server replaying the log as it does Tough Sleddin's) would slot in: boards, a post, trophy art, `RUNS`.
 
 ## The look
+
+Since Dec 11 2026 the floor is 3D with the lab's ink outlines (JC: "I need most Capra lab games to be more realistic like
+You Toast", in Goat Getaway's mix of 3D and comic ink: "Put it live"), drawn by `floor3d.js` under the comic canvas: thin
+shoulder-high walls, a bigger maze, detailed 3D people (the thief in beanie, goggles, purple hoodie and backpack; guards
+in caps with badges, duty belts and flashlights), red wall sirens and a flashing cruiser when a guard has you, and the
+street outside (alley, dumpsters, the teal getaway van, parked cars, streetlights). The camera follows close and always
+keeps the thief clear of the night-vision inset and the map (`OUT_X`/`OUT_Z` of street past the walls). Light stops at
+walls: the guards' torches cast real shadows and the lamps' pools and the light round the thief are traced to the walls
+(`sight`, `wallAt` in `game.js`). Only the key light and the four torches throw shadows: a try with shadows on the sirens
+and a light carried by the thief went dark on JC's iPhone and flattened the thief (JC: "Ever since you went too dark the
+thief lost all of their detail. The item colors have been washed out."), so keep it that way, and keep any glow off the
+items' colours. On a slow phone it shrinks shadow maps and pixel ratio, never below 1.3, and never drops the people.
+
 
 Since Dec 4 2026 the lab's comic look (JC: "Redesign Heist Adrenaline to match the other game aesthetics"), all of it
 in `game.js` (the sim is untouched): the night with halftone dots behind everything; the floor plan a board in a

@@ -85,10 +85,10 @@ let overAt = 0, wrongRoom = '', runId = '';
    at the bottom corners, outside the panels. */
 let light = null, lctx = null;
 let Z = 30, ox = 0, oy = 70, W = 0, H = 0, hudL = 70, hudT = 0, DPR = 1, insL = 0, insR = 0, insB = 0;
-let Z0 = 30, ox0 = 0, oy0 = 70, zoomIn = false, zoomHit = null;
+let Z0 = 30, ox0 = 0, oy0 = 70, zoomIn = true, zoomHit = null, mapHit = null;
 const blip = new WeakMap();
 let povX0 = 0, povX1 = 300, povY0 = 58, povY1 = 300, mapX0 = 300, mapX1 = 600, mapY0 = 58, mapY1 = 300;
-let statX0 = 0, statX1 = 300, statY0 = 300, statY1 = 400;
+let statX0 = 0, statX1 = 300, statY0 = 300, statY1 = 400, colRes = 0, gogLast = { bloom: 0, blind: 0 };
 const AR = 38, SR = 46, GUT = 8, FR = 7;
 const gutL = () => Math.max(SR * 2 + GUT, insL);
 const gutR = () => Math.max(AR * 2 + GUT, insR);
@@ -107,29 +107,41 @@ function fit() {
   const s = safe();
   insL = s.l; insR = s.r; insB = s.b; hudT = s.t;
   hudL = Math.max(10, insL) + 56;                 // clear of the ✕
-  const top = hudT + 58, bottom = 10 + insB, side = 2;
-  const x0 = side + gutL(), x1 = Math.max(x0 + 100, W - side - gutR());
-  const y0 = top, y1 = Math.max(y0 + 80, H - bottom);
-  mapX0 = x0; mapX1 = x0 + Math.round((x1 - x0) * 0.63);
-  mapY0 = y0 + 10; mapY1 = y1 - 4;
-  povX0 = mapX1 + 12; povX1 = x1;
-  povY0 = y0 + 10; povY1 = povY0 + Math.round((y1 - y0 - 14) * 0.42);
-  statX0 = povX0; statX1 = povX1; statY0 = povY1 + 8; statY1 = y1 - 4;
-  // the floor sits in a frame (FR) and its top row of walls stands 0.3 of a tile tall
-  Z = Math.max(5, Math.floor(Math.min((mapX1 - mapX0 - FR * 2) / GW, (mapY1 - mapY0 - FR * 2) / (GH + 0.3))));
-  ox = mapX0 + Math.floor((mapX1 - mapX0 - Z * GW) / 2);
+  // Dec 2026 (JC: "Push the maze under the left joystick and the right action button. The camera side is still taking
+  // up too much room."): the floor plan fills the screen edge to edge, the stick and the button float over it, and the
+  // night vision with the bag, the radar and what's in hand are a small inset in its top right corner.
+  const top = hudT + 58, side = 4;
+  const x0 = Math.max(side, insL) + FR, x1 = Math.max(x0 + 100, W - Math.max(side, insR) - FR);
+  const y0 = top, y1 = Math.max(y0 + 80, H - Math.max(4, insB) - FR);
+  mapX0 = x0; mapX1 = x1; mapY0 = y0 + 6; mapY1 = y1;
+  const colW = Math.round(Math.max(140, Math.min(210, (mapX1 - mapX0) * 0.24)));
+  povX1 = mapX1 - 8; povX0 = povX1 - colW; povY0 = mapY0 + 18; povY1 = povY0 + Math.round(colW * 0.56);
+  statX0 = povX0; statX1 = povX1; statY0 = povY1 + 8; statY1 = statY0 + 66;
+  colRes = colW + 16;
+  // the whole floor fits beside the inset; its top row of walls stands up out of the tile
+  const aw = mapX1 - mapX0 - colRes;
+  Z = Math.max(5, Math.floor(Math.min((aw - FR * 2) / GW, (mapY1 - mapY0 - FR * 2) / (GH + 0.3))));
+  ox = mapX0 + Math.floor((aw - Z * GW) / 2);
   oy = mapY0 + FR + Math.round(Z * 0.3) + Math.floor((mapY1 - mapY0 - FR * 2 - Z * (GH + 0.3)) / 2);
   Z0 = Z; ox0 = ox; oy0 = oy;
   rotateCheck();
 }
 // The plan's scale for this frame: the whole floor, or a close-up that follows you (tap the plan's corner chip).
+const OUT_X = 16, OUT_Z = 10;   // how far the street runs out past the building, in cells (floor3d.js builds this much)
 function applyZoom() {
   if (!zoomIn) { Z = Z0; ox = ox0; oy = oy0; return; }
-  const ix = ox0, iy = oy0 - Math.round(Z0 * 0.3), vw = GW * Z0, vh = GH * Z0 + Math.round(Z0 * 0.3);
-  Z = Math.max(Z0 + 4, Math.round(Z0 * 2));
-  const fw = GW * Z, fh = GH * Z, lift = Math.round(Z * 0.3);
-  ox = Math.round(Math.min(ix, Math.max(ix + vw - fw, ix + vw / 2 - sim.p.x * Z)));
-  oy = Math.round(Math.min(iy + lift, Math.max(iy + vh - fh, iy + vh / 2 - sim.p.y * Z)));
+  const ix = mapX0, iy = mapY0, vw = mapX1 - mapX0, vh = mapY1 - mapY0;
+  // close: about five tiles top to bottom (Dec 2026, JC: "a closer look with the map showing where I am")
+  Z = Math.max(Z0 + 4, Math.round(Z0 * 2), Math.min(Math.round(Z0 * 3.4), Math.round(vw / 11), Math.round(vh / 5.2)));
+  const lift = Math.round(Z * 0.6);
+  // you stay in the middle of the open part of the screen, left of the night vision; the floor runs under everything
+  // Dec 2026 (JC: "It had to have more canvas outside of the maze maybe showing the getaway van in an alley so my person
+  // can't be covered up by the items like the camera and text on the right"): the view no longer stops at the building's
+  // edge. It keeps you in the middle of the open part of the screen everywhere, and past the outer walls it shows the
+  // street, the back alley and the getaway van (floor3d.js), as far as OUT_X and OUT_Z cells out.
+  const wantX = ix + (vw - colRes) / 2 - sim.p.x * Z, wantY = iy + vh / 2 - sim.p.y * Z;
+  ox = Math.round(Math.min(ix + OUT_X * Z, Math.max(ix + vw - (GW + OUT_X) * Z, wantX)));
+  oy = Math.round(Math.min(iy + lift + OUT_Z * Z, Math.max(iy + vh - (GH + OUT_Z) * Z, wantY)));
 }
 // the stage follows the screen (fill.js stretching it in the Home Screen app sends no resize event)
 new ResizeObserver(() => fit()).observe(stage);
@@ -299,7 +311,9 @@ function tick(now) {
    A figure from above: legs stride out behind, arms swing, head and cap on top. */
 const THIEF = { legs: '#241C40', shoes: '#0A0910', sleeve: '#43357A', skin: '#C68B5E', outfit: '#4C3D86', trim: TAPE, head: '#C68B5E', hat: '#17121F', pack: '#B88F58' };
 const UNIFORM = { legs: '#22396E', shoes: '#0B1020', sleeve: '#2F5BB7', skin: '#E0A77A', outfit: '#2F5BB7', trim: '#BFD4F2', head: '#E0A77A', hat: '#1D3466', brim: '#132449' };
+let figures3d = false;   // the 3D floor draws the people standing up; the 2D figure keeps only its words
 function drawFigure(x, y, R, dir, moving, c, t, opts = {}) {
+  if (figures3d) return;
   const ang = [0, 0, Math.PI / 2, Math.PI, -Math.PI / 2][dir || 1], sw = moving ? Math.sin(t / (opts.slow ? 150 : 105)) : 0;
   const lw = Math.max(1.2, R * 0.075);
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
@@ -654,61 +668,50 @@ function drawScope(cx, cy, R, t) {
   ctx.fillText('N', cx, cy - lr); ctx.fillText('S', cx, cy + lr); ctx.fillText('W', cx - lr, cy); ctx.fillText('E', cx + lr, cy);
   ctx.textBaseline = 'alphabetic';
 }
+// The inset under the goggles: the radar, what's in the bag, and what's in hand. Score and time are in the top badges.
 function drawStats() {
   const x0 = statX0, y0 = statY0, w = statX1 - statX0, h = statY1 - statY0;
-  if (w < 90 || h < 60) return;
-  const P = sim.p;
-  comicBox(x0, y0, w, h, CREAM, { r: 12, shadow: 4, line: 3 });
+  if (w < 90 || h < 50) return;
+  const P = sim.p, pad = 8;
+  comicBox(x0, y0, w, h, CREAM, { r: 10, shadow: 3, line: 3 });
   ctx.save();
-  rrect(x0, y0, w, h, 12); ctx.clip();
-  const pad = 10;
-  let y = y0 + 19;
-  const row = (label, value, colour) => {
-    ctx.textAlign = 'left'; ctx.fillStyle = MUTE; ctx.font = font(800, 9); ctx.fillText(label, x0 + pad, y);
-    ctx.textAlign = 'right'; ctx.fillStyle = colour || INK; ctx.font = big(20); ctx.fillText(value, x0 + w - pad, y + 2);
-    y += 21;
-  };
-  row('OUT THE DOOR', pts(sim.banked), INK);
-  row('IN YOUR BAG', P.carrying ? pts(P.carrying) : '—', P.carrying ? '#C8262D' : 'rgba(18,14,24,.3)');
-  ctx.fillStyle = 'rgba(18,14,24,.14)'; ctx.fillRect(x0 + pad, y - 11, w - pad * 2, 2);
-  y += 2;
-  const bandTop = y, bandH = Math.max(30, (y0 + h - 22) - bandTop);
-  const R = Math.max(16, Math.min(Math.floor(bandH / 2) - 4, Math.floor(w * (w < 200 ? 0.17 : 0.23))));
-  drawScope(x0 + pad + R, bandTop + Math.floor(bandH / 2) - 2, R, performance.now());
-  const rightEdge = x0 + w - pad, cx0 = x0 + pad + R * 2 + 12, cw = Math.max(40, rightEdge - cx0), short = cw < 112;
-  const srow = (label, value, colour) => {
-    ctx.textAlign = 'left'; ctx.fillStyle = MUTE; ctx.font = font(800, 8); ctx.fillText(label, cx0, y);
-    const room = Math.max(22, cw - ctx.measureText(label).width - 7);
-    ctx.textAlign = 'right'; ctx.fillStyle = colour || INK;
-    let f = 11; const v = String(value);
-    for (;;) { ctx.font = font(800, f); if (f <= 7 || ctx.measureText(v).width <= room) break; f -= 0.5; }
-    ctx.fillText(v, cx0 + cw, y);
-    y += 15;
-  };
+  rrect(x0, y0, w, h, 10); ctx.clip();
+  const R = Math.floor(h / 2) - 7;
+  drawScope(x0 + pad + R, y0 + h / 2, R, performance.now());
+  const cx0 = x0 + pad + R * 2 + 10, right = x0 + w - pad;
+  ctx.textAlign = 'left'; ctx.fillStyle = MUTE; ctx.font = font(800, 8); ctx.fillText('IN YOUR BAG', cx0, y0 + 15);
+  ctx.textAlign = 'right'; ctx.fillStyle = P.carrying ? '#C8262D' : 'rgba(18,14,24,.3)'; ctx.font = big(17);
+  ctx.fillText(P.carrying ? pts(P.carrying) : '—', right, y0 + 18, right - cx0 - 56);
+  // what's in hand, as little tags that light up
   const flares = (sim.carried - sim.flashesUsed) + (P.flash ? 1 : 0), worn = P.disguise > 0;
-  const dim = 'rgba(18,14,24,.32)';
-  y = bandTop + 8;
-  srow(short ? 'KEY' : 'CAGE KEY', P.key ? 'IN HAND' : 'NONE', P.key ? INK : dim);
-  srow(short ? 'CUFFS' : 'ZIP CUFFS', P.cuffs ? 'IN HAND' : worn ? `UNIFORM ${Math.ceil(P.disguise)}S` : 'NONE', P.cuffs || worn ? '#2F5BB7' : dim);
-  srow('FLARES', flares > 0 ? String(flares) : 'NONE', flares > 0 ? '#D9701E' : dim);
-  srow(short ? 'PLAN' : 'FLOOR PLAN', sim.planFound ? 'READ' : 'NOT YET', sim.planFound ? '#1E8E4E' : dim);
-  srow('BREAK-IN', Math.min(SPAWNS, sim.spawnNo + 1) + ' OF ' + SPAWNS, INK);
-  y = Math.max(y, bandTop + bandH);
-  const tf = Math.max(0, Math.min(1, sim.secs / sim.D.secs));
-  const ly = Math.min(y0 + h - 15, y + 2);
-  ctx.textAlign = 'left'; ctx.fillStyle = tf < 0.25 ? '#C8262D' : MUTE; ctx.font = font(800, 9);
-  ctx.fillText(Math.ceil(Math.max(0, sim.secs)) + 'S LEFT', x0 + pad, ly);
-  if (sim.alarm > 0) { ctx.textAlign = 'right'; ctx.fillStyle = '#C8262D'; ctx.font = big(13); ctx.fillText('SEEN!', rightEdge, ly + 1); }
-  const by = ly + 4, bw = w - pad * 2;
-  ctx.fillStyle = 'rgba(18,14,24,.12)'; rrect(x0 + pad, by, bw, 6, 3); ctx.fill();
-  ctx.fillStyle = tf < 0.25 ? ALARM : TAPE; rrect(x0 + pad, by, Math.max(6, bw * tf), 6, 3); ctx.fill();
-  ctx.strokeStyle = INK; ctx.lineWidth = 1.5; rrect(x0 + pad, by, bw, 6, 3); ctx.stroke();
+  const tags = [
+    ['KEY', P.key, INK],
+    [worn ? `UNIFORM ${Math.ceil(P.disguise)}S` : 'CUFFS', P.cuffs || worn, '#2F5BB7'],
+    [flares > 1 ? `FLARES ${flares}` : 'FLARE', flares > 0, '#D9701E'],
+    ['PLAN', sim.planFound, '#1E8E4E'],
+  ];
+  ctx.font = font(900, 8);
+  let tx = cx0, ty = y0 + 28;
+  for (const [label, on, c] of tags) {
+    const tw = ctx.measureText(label).width + 10;
+    if (tx + tw > right) { tx = cx0; ty += 17; }
+    if (ty + 14 > y0 + h - 4) break;
+    ctx.fillStyle = on ? c : 'rgba(18,14,24,.08)'; rrect(tx, ty, tw, 14, 7); ctx.fill();
+    ctx.strokeStyle = on ? INK : 'rgba(18,14,24,.2)'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = on ? CREAM : 'rgba(18,14,24,.35)'; ctx.textAlign = 'left'; ctx.fillText(label, tx + 5, ty + 10);
+    tx += tw + 4;
+  }
   ctx.restore();
 }
 
 /* ======================================================================= the plan: furniture
    Cosmetic only, and the same every time for a floor (its own seeded roll, never the sim's). */
 let dressKey = null, dress = null;
+// the floor plan in 3D (Dec 2026): floor3d.js draws the floor, walls, doors, furniture and the people with three.js under
+// this canvas, lit by a low streetlight, the lamps, the guards' torches and the sirens; this canvas still draws the
+// evidence, the beams, the darkness, the map and every word. If it can't start, the comic plan below draws it all.
+let F3 = null;
+import('./floor3d.js').then((m) => { F3 = m.attach({ stage, cv }); }).catch(() => {});
 function dressFloor() {
   const key = seed + ':' + sim.spawnNo;
   if (dressKey === key) return dress;
@@ -782,6 +785,90 @@ function bubble(text, x, y, size, lo, hi) {                     // a speech bubb
 function centerCaption(cx, y, text, fill, size) { ctx.font = big(size); const w = ctx.measureText(text).width + size * 1.1; caption(cx - w / 2, y, text, fill, size); }
 function dim(y0) { ctx.fillStyle = 'rgba(22,20,31,.84)'; ctx.fillRect(0, y0, W, H - y0); dots(0.08); ctx.fillRect(0, y0, W, H - y0); ctx.globalAlpha = 1; }
 const WALL_TOP = '#7C86BE', WALL_FACE = '#454C80', FLOOR_A = '#302B58', FLOOR_B = '#2A264F', BOARD = '#3A3358';
+/* The map (Dec 2026, JC: "a closer look with the map showing where I am in the bigger maze and where the guards are"):
+   with the plan up close, the whole floor sits small in a corner: you in cyan, each guard as a dot with his torch
+   (red once he's seen you), the evidence still on the floor, the green door once the plan shows it, and a box round
+   what's on screen. The whole-floor view showed all of this already; the map only keeps it in sight. Tap it for the
+   whole floor. Returns its tap rectangle. */
+function drawMiniMap(bx, by, bw, bh, PX, PY, t) {
+  const g = sim.g, m = Math.max(2, Math.min((bw * 0.24) / GW, (bh * 0.36) / GH, 7)), mw = GW * m, mh = GH * m, pad = 6;
+  // the top left corner (the stick and the button have the bottom ones, the goggles the top right)
+  let x0 = bx + pad + 4, y0 = by + pad + 12;
+  if (PX < x0 + mw + Z * 0.8 && PY < y0 + mh + Z * 0.6) x0 = Math.round(bx + (bw - colRes) / 2 - mw / 2 + Z * 2.2);   // never over you
+  ctx.save();
+  ctx.fillStyle = 'rgba(12,9,22,.82)'; rrect(x0 - pad, y0 - pad, mw + pad * 2, mh + pad * 2, 8); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = 'rgba(255,248,236,.35)'; ctx.lineWidth = 1; rrect(x0 - pad + 2, y0 - pad + 2, mw + pad * 2 - 4, mh + pad * 2 - 4, 6); ctx.stroke();
+  ctx.fillStyle = 'rgba(48,43,88,.9)'; ctx.fillRect(x0, y0, mw, mh);
+  ctx.fillStyle = '#9AA2D6';
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (g[y][x] !== 0) ctx.fillRect(x0 + x * m, y0 + y * m, m + 0.5, m + 0.5);
+  EXITS.forEach((e, i) => {
+    const lit = sim.planFound && i === sim.trueExit, no = sim.planFound && !lit;
+    ctx.fillStyle = lit ? GREEN : no ? '#4A3A5E' : CREAM; ctx.fillRect(x0 + e.x * m, y0 + e.y * m, m, m);
+    if (lit) { ctx.strokeStyle = GREEN; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t / 160); ctx.strokeRect(x0 + e.x * m - 2, y0 + e.y * m - 2, m + 4, m + 4); ctx.globalAlpha = 1; }
+  });
+  ctx.fillStyle = TAPE;
+  for (const it of sim.items) if (!it.got) { ctx.beginPath(); ctx.arc(x0 + (it.x + 0.5) * m, y0 + (it.y + 0.5) * m, Math.max(1.5, m * 0.28), 0, Math.PI * 2); ctx.fill(); }
+  // what's on screen
+  ctx.strokeStyle = 'rgba(255,248,236,.75)'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 2]);
+  const vx = (bx - ox) / Z, vy = (by - oy) / Z, vw = bw / Z, vh = bh / Z;
+  ctx.strokeRect(x0 + Math.max(0, vx) * m, y0 + Math.max(0, vy) * m, Math.min(GW, vx + vw) * m - Math.max(0, vx) * m, Math.min(GH, vy + vh) * m - Math.max(0, vy) * m);
+  ctx.setLineDash([]);
+  // the guards and their torches
+  for (const gd of sim.guards) {
+    if (gd.out) continue;
+    const X = x0 + gd.x * m, Y = y0 + gd.y * m, [dx, dy] = DIRS[gd.dir] || [1, 0], ch = gd.chase > 0, st = gd.stun > 0;
+    if (!st) {
+      ctx.fillStyle = ch ? 'rgba(255,90,90,.45)' : 'rgba(255,210,63,.35)';
+      ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + (dx * 3 - dy * 1.1) * m, Y + (dy * 3 + dx * 1.1) * m); ctx.lineTo(X + (dx * 3 + dy * 1.1) * m, Y + (dy * 3 - dx * 1.1) * m); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = st ? STONE : ch ? ALARM : '#2F5BB7'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(X, Y, Math.max(2.5, m * 0.5), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  // you
+  { const X = x0 + sim.p.x * m, Y = y0 + sim.p.y * m, r = Math.max(3, m * 0.55);
+    ctx.strokeStyle = CYAN; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(X, Y, r + 2.5 + 1.5 * Math.sin(t / 220), 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.fillStyle = CYAN; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X, Y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+  ctx.fillStyle = CREAM; ctx.font = font(900, 8); ctx.textAlign = 'left'; ctx.fillText('MAP · TAP FOR ALL', x0, y0 + mh + pad + 10);
+  ctx.restore();
+  return { x: x0 - pad, y: y0 - pad, w: mw + pad * 2, h: mh + pad * 2 };
+}
+/* ======================================================================= light that stops at walls
+   Dec 2026 (JC: "fix lights that are going through walls and over the top. They would pool and stop at a wall or object."):
+   every pool of light the plan paints (the torch beams, the holes they cut in the dark, the glow round you) is traced out
+   on the grid ray by ray, and stops where it meets a wall. The 3D walls are thin partitions down the middle of their
+   cells (floor3d.js), the flat comic walls fill theirs. A beam that reaches a wall lights its face and its top and goes
+   no further; floor hidden behind a wall that stands in front of it (the view looks down from the south) stays dark. */
+function wallAt(x, z, thin) {
+  const cx = Math.floor(x), cz = Math.floor(z), g = sim.g;
+  if (cx < 0 || cz < 0 || cx >= GW || cz >= GH || g[cz][cx] === 0) return false;
+  if (!thin) return true;
+  const W2 = (i, j) => i >= 0 && j >= 0 && i < GW && j < GH && g[j][i] !== 0, h = 0.19, fx = x - cx - 0.5, fz = z - cz - 0.5;
+  if (Math.abs(fx) < h && Math.abs(fz) < h) return true;
+  if (Math.abs(fz) < h && ((fx < 0 && W2(cx - 1, cz)) || (fx > 0 && W2(cx + 1, cz)))) return true;
+  if (Math.abs(fx) < h && ((fz < 0 && W2(cx, cz - 1)) || (fz > 0 && W2(cx, cz + 1)))) return true;
+  return false;
+}
+// The lit outline from (x0, z0) between two angles, out to reach cells: a polygon in plan cells (a fan from the light,
+// or all the way round when full). thin: the 3D walls; their height on screen is lift cells.
+function sight(x0, z0, a0, a1, reach, n, thin, full) {
+  const pts = full ? [] : [[x0, z0]], lift = thin ? 0.55 : 0.3, thick = thin ? 0.38 : 1;
+  for (let i = 0; i <= n; i++) {
+    if (full && i === n) break;
+    const a = a0 + (a1 - a0) * (i / n), dx = Math.cos(a), dz = Math.sin(a);
+    let end = reach;
+    for (let d = 0.05; d < reach; d += 0.05) {
+      const x = x0 + dx * d, z = z0 + dz * d;
+      if (wallAt(x, z, thin)) { end = Math.min(reach, d + Math.min(1.05, thick + (dz < -0.3 ? lift : 0))); break; }
+      // floor hidden behind the wall this ray is about to run into (it stands up in front of it on screen)
+      if (dz > 0.05 && (wallAt(x, z + lift, thin) || wallAt(x, z + lift * 0.5, thin))) {
+        let ahead = false; for (let e = 0.05; e < 1 && d + e < reach; e += 0.05) if (wallAt(x + dx * e, z + dz * e, thin)) { ahead = true; break; }
+        if (ahead) { end = d; break; }
+      }
+    }
+    pts.push([x0 + dx * end, z0 + dz * end]);
+  }
+  return pts;
+}
 function draw() {
   if (W < 2 || H < 2) return;
   const t = performance.now(), g = sim.g, P = sim.p;
@@ -790,42 +877,53 @@ function draw() {
   ctx.fillStyle = NIGHT; ctx.fillRect(0, 0, W, H);
   dots(0.07); ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
 
-  // ---- the goggles, a comic panel with its caption on the edge
-  const pw = povX1 - povX0, ph = povY1 - povY0, hasPov = ph >= 50 && pw >= 60;
-  if (hasPov) { ctx.fillStyle = SHADOW; rrect(povX0 + 4, povY0 + 5, pw, ph, 12); ctx.fill(); }
-  const gog = drawPOV(t) || { bloom: 0, blind: 0 };
-  if (hasPov) { ctx.strokeStyle = INK; ctx.lineWidth = 3; rrect(povX0, povY0, pw, ph, 12); ctx.stroke(); caption(povX0 + 10, povY0 - 9, 'NIGHT VISION', NV, 12); }
-  drawStats();
+  const gog = gogLast;   // the goggles draw over the plan now, so the plan reads last frame's whiteout
 
   // ---- the plan of the floor: a board in a frame, like Goat Getaway's pen
-  const lift0 = Math.round(Z0 * 0.3), bx0 = ox0, by0 = oy0 - lift0, bw0 = GW * Z0, bh0 = GH * Z0 + lift0;
+  const bx0 = mapX0, by0 = mapY0, bw0 = mapX1 - mapX0, bh0 = mapY1 - mapY0;
   comicBox(bx0 - FR, by0 - FR, bw0 + FR * 2, bh0 + FR * 2, BOARD, { r: 10, shadow: 5, line: 3 });
   ctx.save();
   ctx.beginPath(); ctx.rect(bx0, by0, bw0, bh0); ctx.clip();
-  ctx.fillStyle = '#100C1A'; ctx.fillRect(bx0, by0, bw0, bh0);
   applyZoom();
   const HZ = Z * 0.3, sx = (x) => ox + x * Z, sy = (y) => oy + y * Z, lw = Math.max(1.5, Z * 0.075);
   const isWall = (x, y) => x < 0 || y < 0 || x >= GW || y >= GH || g[y][x] !== 0;
   const D = dressFloor();
-  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (g[y][x] === 0) {
+  if (P.dir) lastFace = P.dir; const facing = P.dir || P.want || lastFace;
+  const people = {
+    thief: { x: P.x, y: P.y, dir: facing, moving: P.dir !== 0, carrying: P.carrying, disguise: P.disguise > 0 },
+    guards: sim.guards.map((gd) => ({ x: gd.x, y: gd.y, dir: gd.dir, moving: !(gd.stun > 0), chasing: gd.chase > 0, stunned: gd.stun > 0, out: !!gd.out })),
+  };
+  const real = !!(F3 && F3.draw({ key: dressKey, g, GW, GH, ox, oy, Z, W, H, board: [bx0, by0, bw0, bh0], D, EXITS, ENTRANCE, sim, DIRS, t, people, out: [OUT_X, OUT_Z] }));
+  figures3d = real;
+  if (real) ctx.clearRect(bx0, by0, bw0, bh0);          // the 3D floor shows through here
+  else {   // the street, flat: asphalt, the sidewalk round the building, the dark floor, the van by the door you came in
+    ctx.fillStyle = '#1F1D27'; ctx.fillRect(bx0, by0, bw0, bh0);
+    ctx.fillStyle = '#34323F'; ctx.fillRect(sx(-1.1), sy(-1.1), (GW + 2.2) * Z, (GH + 2.2) * Z);
+    ctx.fillStyle = '#100C1A'; ctx.fillRect(sx(0), sy(0), GW * Z, GH * Z);
+    const vx = sx(-2.7), vy = sy(ENTRANCE.y + 0.5 - 1.05);
+    ctx.fillStyle = '#2F6D6A'; ctx.fillRect(vx, vy, Z * 1.0, Z * 2.1);
+    ctx.fillStyle = CREAM; ctx.fillRect(vx + Z * 0.12, vy + Z * 1.75, Z * 0.76, Z * 0.22);
+    ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.strokeRect(vx, vy, Z * 1.0, Z * 2.1);
+  }
+  if (!real) for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (g[y][x] === 0) {
     const X = sx(x), Y = sy(y);
     ctx.fillStyle = (x + y) % 2 ? FLOOR_A : FLOOR_B; ctx.fillRect(X, Y, Z + 1, Z + 1);
     if (isWall(x, y - 1)) { ctx.fillStyle = 'rgba(10,6,20,.5)'; ctx.fillRect(X, Y, Z + 1, Z * 0.16); }      // the wall's shadow
   }
-  D.lamps.forEach(([lx, ly]) => {
+  if (!real) D.lamps.forEach(([lx, ly]) => {
     const X = sx(lx) + Z / 2, Y = sy(ly) + Z / 2;
     const gl = ctx.createRadialGradient(X, Y, Z * 0.1, X, Y, Z * 1.7);
     gl.addColorStop(0, 'rgba(255,240,205,.14)'); gl.addColorStop(1, 'rgba(255,240,205,0)');
     ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(X, Y, Z * 1.7, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = CREAM; ctx.fillRect(X - Z * 0.2, Y - Z * 0.04, Z * 0.4, Z * 0.08); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.strokeRect(X - Z * 0.2, Y - Z * 0.04, Z * 0.4, Z * 0.08);
   });
-  D.props.forEach((pr) => drawProp(pr, sx(pr.x) + Z / 2, sy(pr.y) + Z / 2, Z));
+  if (!real) D.props.forEach((pr) => drawProp(pr, sx(pr.x) + Z / 2, sy(pr.y) + Z / 2, Z));
   // the four doors: cream with a question mark, green EXIT once the plan shows the way, a red cross on the rest
   EXITS.forEach((e, i) => {
     const X = sx(e.x), Y = sy(e.y), lit = sim.planFound && i === sim.trueExit, no = sim.planFound && !lit, d = Z * 0.1, s2 = Z - d * 2;
     if (lit) { ctx.fillStyle = `rgba(91,227,138,${(0.28 + 0.18 * Math.sin(t / 160)).toFixed(3)})`; ctx.beginPath(); ctx.arc(X + Z / 2, Y + Z / 2, Z * 0.95, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = lit ? GREEN : no ? '#4A3A5E' : CREAM; ctx.fillRect(X + d, Y + d, s2, s2);
-    ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.strokeRect(X + d, Y + d, s2, s2);
+    if (!real) { ctx.fillStyle = lit ? GREEN : no ? '#4A3A5E' : CREAM; ctx.fillRect(X + d, Y + d, s2, s2); }
+    if (!real) { ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.strokeRect(X + d, Y + d, s2, s2); }
     if (no) {
       ctx.strokeStyle = ALARM; ctx.lineWidth = Math.max(2, Z * 0.1); ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(X + Z * 0.3, Y + Z * 0.3); ctx.lineTo(X + Z * 0.7, Y + Z * 0.7); ctx.moveTo(X + Z * 0.7, Y + Z * 0.3); ctx.lineTo(X + Z * 0.3, Y + Z * 0.7); ctx.stroke(); ctx.lineCap = 'butt';
@@ -841,10 +939,13 @@ function draw() {
   }
   for (const it of sim.items) if (!it.got) drawItem(it, sx(it.x + 0.5), sy(it.y + 0.5), Z, t);
   // the guards' torches: flat comic beams with halftone in them
+  const fan = (pts) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)))); ctx.closePath(); };
+  const beams = new Map();
   for (const gd of sim.guards) {
     if (gd.stun > 0 || gd.out) continue;
-    const [dx, dy] = DIRS[gd.dir], X = sx(gd.x), Y = sy(gd.y), ch = gd.chase > 0;
-    const beam = () => { ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + (dx * 4 - dy * 1.4) * Z, Y + (dy * 4 + dx * 1.4) * Z); ctx.lineTo(X + (dx * 4 + dy * 1.4) * Z, Y + (dy * 4 - dx * 1.4) * Z); ctx.closePath(); };
+    const [dx, dy] = DIRS[gd.dir], X = sx(gd.x), Y = sy(gd.y), ch = gd.chase > 0, a = Math.atan2(dy, dx), w = Math.atan2(1.4, 4);
+    const pts = sight(gd.x, gd.y, a - w, a + w, 4.3, 26, real); beams.set(gd, pts);
+    const beam = () => fan(pts);
     const grad = ctx.createRadialGradient(X, Y, Z * 0.2, X, Y, Z * 4.3);
     grad.addColorStop(0, ch ? 'rgba(255,90,90,.42)' : 'rgba(255,210,63,.36)'); grad.addColorStop(1, ch ? 'rgba(255,90,90,.04)' : 'rgba(255,210,63,.04)');
     beam(); ctx.fillStyle = grad; ctx.fill();
@@ -852,16 +953,18 @@ function draw() {
   }
   const rows = new Map(); const put = (y, fn) => { const k = Math.floor(y); if (!rows.has(k)) rows.set(k, []); rows.get(k).push(fn); };
   for (const gd of sim.guards) if (!gd.out) put(gd.y, () => drawGuard(sx(gd.x), sy(gd.y), Z * 1.02, gd.dir, gd.chase > 0, gd.stun > 0, t));
-  if (P.dir) lastFace = P.dir; const facing = P.dir || P.want || lastFace;
   put(P.y, () => drawThief(sx(P.x), sy(P.y), Z * 1.02, facing, P.dir !== 0, P.carrying, t));
   for (let y = 0; y < GH; y++) {
     for (let x = 0; x < GW; x++) if (g[y][x] !== 0) {
       const X = sx(x), Y = sy(y), T = Y - HZ;
       // a wall: a flat lit top, a darker face below it, ink only where it meets the floor
-      ctx.fillStyle = WALL_FACE; ctx.fillRect(X, T + Z, Z + 1, HZ);
-      ctx.fillStyle = WALL_TOP; ctx.fillRect(X, T, Z + 1, Z);
-      ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fillRect(X, T, Z + 1, Math.max(1, Z * 0.1));
-      ctx.fillStyle = 'rgba(18,14,24,.18)'; ctx.fillRect(X, T + Z * 0.5, Z + 1, 1);
+      if (!real) {
+        ctx.fillStyle = WALL_FACE; ctx.fillRect(X, T + Z, Z + 1, HZ);
+        ctx.fillStyle = WALL_TOP; ctx.fillRect(X, T, Z + 1, Z);
+        ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fillRect(X, T, Z + 1, Math.max(1, Z * 0.1));
+        ctx.fillStyle = 'rgba(18,14,24,.18)'; ctx.fillRect(X, T + Z * 0.5, Z + 1, 1);
+      }
+      if (real) continue;   // the 3D walls carry their own ink
       ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.lineCap = 'square'; ctx.beginPath();
       if (!isWall(x, y - 1)) { ctx.moveTo(X, T); ctx.lineTo(X + Z, T); }
       if (!isWall(x - 1, y)) { ctx.moveTo(X, T); ctx.lineTo(X, T + Z + (isWall(x, y + 1) ? 0 : HZ)); }
@@ -875,12 +978,16 @@ function draw() {
   if (!light || light.width !== cv.width || light.height !== cv.height) { light = document.createElement('canvas'); light.width = cv.width; light.height = cv.height; lctx = light.getContext('2d'); }
   lctx.setTransform(DPR, 0, 0, DPR, 0, 0); lctx.globalCompositeOperation = 'source-over';
   lctx.clearRect(0, 0, W, H);
-  lctx.fillStyle = 'rgba(10,5,26,.42)'; lctx.fillRect(0, 0, W, H); lctx.globalCompositeOperation = 'destination-out';
+  lctx.fillStyle = `rgba(10,5,26,${real ? 0.36 : 0.42})`; lctx.fillRect(0, 0, W, H); lctx.globalCompositeOperation = 'destination-out';
   const PX = sx(P.x), PY = sy(P.y), [fx0, fy0] = DIRS[facing];
-  let gr = lctx.createRadialGradient(PX, PY, 0, PX, PY, Z * 1.8); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = gr; lctx.beginPath(); lctx.arc(PX, PY, Z * 1.8, 0, Math.PI * 2); lctx.fill();
-  const reach = Z * 5, spread = Z * 1.6; gr = lctx.createRadialGradient(PX, PY, Z * 0.3, PX, PY, reach); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-  lctx.fillStyle = gr; lctx.beginPath(); lctx.moveTo(PX, PY); lctx.lineTo(PX + fx0 * reach - fy0 * spread, PY + fy0 * reach + fx0 * spread); lctx.lineTo(PX + fx0 * reach + fy0 * spread, PY + fy0 * reach - fx0 * spread); lctx.closePath(); lctx.fill();
-  for (const gd of sim.guards) { if (gd.stun > 0 || gd.out) continue; const [dx, dy] = DIRS[gd.dir], GX = sx(gd.x), GY = sy(gd.y); gr = lctx.createRadialGradient(GX, GY, Z * 0.2, GX, GY, Z * 3.6); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = gr; lctx.beginPath(); lctx.moveTo(GX, GY); lctx.lineTo(GX + (dx * 3.6 - dy * 1.3) * Z, GY + (dy * 3.6 + dx * 1.3) * Z); lctx.lineTo(GX + (dx * 3.6 + dy * 1.3) * Z, GY + (dy * 3.6 - dx * 1.3) * Z); lctx.closePath(); lctx.fill(); }
+  const lfan = (pts) => { lctx.beginPath(); pts.forEach(([x, y], i) => (i ? lctx.lineTo(sx(x), sy(y)) : lctx.moveTo(sx(x), sy(y)))); lctx.closePath(); };
+  // round you, brighter and wider than before (JC: "Brighten the area around the thief so it is a little easier to see
+  // things"), out to the walls of the aisle you're in and no further
+  const near = sight(P.x, P.y, 0, Math.PI * 2, 3, 80, real, true);
+  let gr = lctx.createRadialGradient(PX, PY, 0, PX, PY, Z * 3); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.6, 'rgba(0,0,0,.95)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = gr; lfan(near); lctx.fill();
+  { const a = Math.atan2(fy0, fx0), w = Math.atan2(1.6, 5); gr = lctx.createRadialGradient(PX, PY, Z * 0.3, PX, PY, Z * 5); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    lctx.fillStyle = gr; lfan(sight(P.x, P.y, a - w, a + w, 5, 26, real)); lctx.fill(); }
+  for (const gd of sim.guards) { if (gd.stun > 0 || gd.out) continue; const GX = sx(gd.x), GY = sy(gd.y), pts = beams.get(gd); if (!pts) continue; gr = lctx.createRadialGradient(GX, GY, Z * 0.2, GX, GY, Z * 3.8); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = gr; lfan(pts); lctx.fill(); }
   for (const it of sim.items) if (!it.got) { const X = sx(it.x + 0.5), Y = sy(it.y + 0.5); gr = lctx.createRadialGradient(X, Y, 0, X, Y, Z * 0.7); gr.addColorStop(0, 'rgba(0,0,0,.7)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = gr; lctx.beginPath(); lctx.arc(X, Y, Z * 0.7, 0, Math.PI * 2); lctx.fill(); }
   EXITS.forEach((e, i) => { if (!(sim.planFound && i === sim.trueExit)) return; const X = sx(e.x + 0.5), Y = sy(e.y + 0.5); gr = lctx.createRadialGradient(X, Y, 0, X, Y, Z * 1.6); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = gr; lctx.beginPath(); lctx.arc(X, Y, Z * 1.6, 0, Math.PI * 2); lctx.fill(); });
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(light, 0, 0); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -892,6 +999,7 @@ function draw() {
   }
   if (sim.alarm > 0) { ctx.fillStyle = `rgba(255,90,90,${(0.14 * sim.alarm).toFixed(3)})`; ctx.fillRect(bx0, by0, bw0, bh0); }
   if (gog.blind > 0.01) { ctx.fillStyle = `rgba(232,255,238,${(gog.blind * 0.1).toFixed(3)})`; ctx.fillRect(bx0, by0, bw0, bh0); }
+  mapHit = zoomIn ? drawMiniMap(bx0, by0, bw0, bh0, PX, PY, t) : null;
   ctx.restore();
   ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(bx0, by0, bw0, bh0);
   if (sim.alarm > 0) { // the frame flashes red while a guard has you
@@ -910,6 +1018,14 @@ function draw() {
   }
   if (sim.note) bubble(sim.note.text, PX, PY - Z * 0.75, Math.max(11, Math.min(14, Z * 0.42)), bx0 - FR, bx0 + bw0 + FR);
   caption(bx0 - FR + 10, by0 - FR - 10, 'FLOOR PLAN', TAPE, 12);
+  // ---- the goggles and what you're carrying, an inset over the plan's top right corner
+  {
+    const pw = povX1 - povX0, ph = povY1 - povY0, hasPov = ph >= 50 && pw >= 60;
+    if (hasPov) { ctx.fillStyle = SHADOW; rrect(povX0 + 3, povY0 + 4, pw, ph, 10); ctx.fill(); }
+    gogLast = drawPOV(t) || { bloom: 0, blind: 0 };
+    if (hasPov) { ctx.strokeStyle = INK; ctx.lineWidth = 3; rrect(povX0, povY0, pw, ph, 10); ctx.stroke(); caption(povX0 + 8, povY0 - 9, 'NIGHT VISION', NV, 11); }
+    drawStats();
+  }
   {
     const lab = zoomIn ? 'CLOSE · TAP FOR ALL' : 'ALL · TAP TO ZOOM';
     ctx.font = font(900, 9); const tw = ctx.measureText(lab).width + 18, zx = bx0 + bw0 + FR - tw - 10, zy = by0 - FR - 9;
@@ -1007,6 +1123,7 @@ function draw() {
     }
   }
   if (sim.state === 'run' && zoomHit) zone(zoomHit.x, zoomHit.y, zoomHit.w, zoomHit.h, () => { zoomIn = !zoomIn; });
+  if (sim.state === 'run' && mapHit) zone(mapHit.x, mapHit.y, mapHit.w, mapHit.h, () => { zoomIn = false; });
   drawControls(t);
 }
 
@@ -1037,7 +1154,7 @@ function start(d = diff) {
   sim = new Sim(seed, diff);
   syncFloor(); fit();
   runId = `${seed.toString(36)}${Date.now().toString(36)}`;
-  overAt = 0; wrongRoom = ''; zoomIn = false; camSet = false; dressKey = null; fx.length = 0;
+  overAt = 0; wrongRoom = ''; zoomIn = true; camSet = false; dressKey = null; fx.length = 0;
   input.dir = 0; input.goQ = 0; input.stick = null; input.turn = 0;
   prev = { state: 'ready', done: 0, alarm: 0, pickup: null, note: null, flashAt: 0, tookAt: 0 };
   acc = 0; last = performance.now();
@@ -1101,6 +1218,7 @@ document.addEventListener('visibilitychange', () => { last = performance.now(); 
 window.__heist = {
   sim: () => sim, mode: () => mode, input, start, press, toMenu, zoom: (v) => { zoomIn = !!v; }, fx: () => fx.map((f) => f.text),
   results: () => showResults(),
+  view: () => ({ ox, oy, Z, W, H, povX0, povY1, statY1, mapX0, mapX1, mapY0, mapY1 }),
 };
 
 if (document.fonts && document.fonts.load) document.fonts.load(`20px Bangers`).catch(() => {});
