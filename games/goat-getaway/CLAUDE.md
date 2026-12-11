@@ -78,7 +78,23 @@ on from Vault Jam (2026-11-02 = No. 1), on the same puzzles.
 - **The results text** (JC, Nov 11 2026: the same share card in every lab game): `/lab/share.js`'s
   `<lab-text-share>` in the result card: "🐐 Goat Getaway No. N · tier", "Out in time · moves (par)"
   (💎 with the par diamond), then 🟩 at par or 🟨 over it, ⚡ when it's today's fastest.
-- Capra Lab's comic look: Bangers + Inter, ink outlines, hard shadows, halftone dots.
+- Capra Lab's comic look: Bangers + Inter, ink outlines, hard shadows, halftone dots. The pen itself is the exception, below.
+- **The pen in 3D** (JC, Dec 10 2026: "I need most Capra lab games to be more realistic like You Toast"):
+  `pen3d.js` draws a real barnyard pen with three.js on a canvas behind the floor: straw bedding with a
+  trampled path and hoof prints to the gate, a weathered rail fence and a red gate that swings open on a
+  win, square bales tied with twine, slatted crates of apples, glossy tractors on rubber tires, round
+  posts, and a goat in the round (breathes, looks about, flicks its ears, wags, trots out). Dec 11 (JC on the
+  first preview: "a happy medium between the two... It was hard to differentiate the objects and need more dramatic
+  lighting"): every piece has the lab's ink outline (`ink`, a back-face shell), the floor is dark earth, each kind
+  keeps its own colour (gold bales, red-brown crates, bright tractors, grey posts), and the light is a low hard
+  sun with long shadows, a cool rim light from the far side and shaded corners (`.pen.real::after`); the pen keeps
+  its ink frame and hard shadow. The buttons stay where they were and take every touch, with their
+  drawings hidden (`.pen.real`); every frame the 3D reads each button's box on screen and puts its piece
+  there, so drags, glides, the bump shake, hints and the walk-out need nothing of their own. The camera
+  looks straight down so the floor lines up with the buttons exactly. `pieceKind` in `art.js` picks the
+  same piece as `pieceArt`. If WebGL won't start or a frame throws, `.real` comes off and the comic pen
+  shows. It steps down (fewer pixels, then smaller shadows) on a phone that struggles. The build bundles
+  it with three.js (`scripts/build.mjs`); a new piece needs both its SVG and its 3D model.
 - The top bar starts with the Capra Lab button (`<capra-lab-chip>`, the lab's logo and the player's
   name), then sound and help on the right.
 - **Nothing under the iPhone clock**: the bar, toast and help sheet start at

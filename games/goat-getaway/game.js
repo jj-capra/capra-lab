@@ -164,6 +164,8 @@ class Pen {
     this.el = el;
     el.innerHTML = '<div class="floor"><div class="lane" aria-hidden="true"><span>›</span><span>›</span><span>›</span><span>›</span><span>›</span><span>›</span></div><div class="gate" aria-hidden="true"><i></i></div></div>';
     this.floor = el.firstChild;
+    // the realistic pen: three.js draws it behind these buttons, which still take every touch (pen3d.js); the comic pen stays if it can't
+    import('./pen3d.js').then((m) => m.attach(el)).catch(() => {});
     this.start = '';
     this.boards = [''];
     this.moves = [];
@@ -257,6 +259,7 @@ class Pen {
         el.type = 'button';
         el.className = 'pc ' + (p.h ? 'h' : 'v') + (p.id === 'A' ? ' goat' : '');
         el.dataset.id = p.id;
+        el.dataset.len = p.len;
         el.setAttribute('aria-label', pieceName(p.id, p.len, p.h));
         el.innerHTML = pieceArt(p.id, p.len, p.h);
         el.style.width = pct(p.h ? p.len : 1);

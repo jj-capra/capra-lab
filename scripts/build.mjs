@@ -70,7 +70,7 @@ async function buildDontLook() {
 }
 
 /* Goat Getaway: a page, its art and the puzzle rules (the same file the server checks solves
-   with), plus the practice pens as JSON; its server is netlify/functions/goat-getaway.mjs */
+   with), the 3D pen bundled with three.js, plus the practice pens as JSON; its server is netlify/functions/goat-getaway.mjs */
 async function buildGoatGetaway() {
   const game = path.join(ROOT, 'games', 'goat-getaway'), out = path.join(ROOT, 'public', 'goat-getaway');
   await fs.rm(out, { recursive: true, force: true });
@@ -79,6 +79,9 @@ async function buildGoatGetaway() {
   await fs.copyFile(path.join(game, 'shared', 'puzzle.mjs'), path.join(out, 'shared', 'puzzle.mjs'));
   const { practicePens } = await import(path.join(game, 'server', 'daily.js'));
   await fs.writeFile(path.join(out, 'practice.json'), JSON.stringify(practicePens()));
+  // the 3D pen (three.js, from node_modules) is bundled into one module; game.js loads it after the page is up
+  const esbuild = await import('esbuild');
+  await esbuild.build({ entryPoints: [path.join(game, 'pen3d.js')], bundle: true, minify: true, format: 'esm', target: ['safari15', 'chrome100'], outfile: path.join(out, 'pen3d.js'), logLevel: 'warning', legalComments: 'none' });
   console.log('built public/goat-getaway/');
 }
 

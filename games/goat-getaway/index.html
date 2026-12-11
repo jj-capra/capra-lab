@@ -254,6 +254,18 @@
   @keyframes bumpv { 25% { translate: 0 3px; } 75% { translate: 0 -3px; } }
   .post { position: absolute; pointer-events: none; }
   .post svg { width: 100%; height: 100%; filter: drop-shadow(2px 3px 0 rgba(5, 3, 10, 0.4)); }
+  /* The 3D pen (Dec 2026, "more realistic like You Toast", then "a happy medium" with the comic look): pen3d.js draws the barnyard in 3D on a canvas
+     behind the floor and adds .real once it has drawn. The buttons stay on top, see-through, and take every touch;
+     the comic drawings above come back if the 3D can't start. */
+  .pen { position: relative; }
+  .pen > canvas.real3d { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 15px; z-index: 0; pointer-events: none; display: block; }
+  /* the lab's ink frame and hard shadow stay; the pen's corners fall into shade over the 3D */
+  .pen.real::after { content: ''; position: absolute; inset: 0; border-radius: 15px; z-index: 0; pointer-events: none;
+    background: radial-gradient(ellipse 75% 70% at 42% 40%, transparent 55%, rgba(12, 6, 2, 0.5) 100%); }
+  .pen.real .floor { z-index: 1; background: none; border-color: transparent; }
+  .pen.real .lane, .pen.real .gate { visibility: hidden; }
+  .pen.real .pc svg, .pen.real .post svg { opacity: 0; }
+  .pen.real .pc:focus-visible { outline: 3px solid #FFD23F; outline-offset: -3px; border-radius: 10px; }
 
   .after { margin: 4px 0 0; text-align: center; font-size: 14px; color: var(--dim); }
 

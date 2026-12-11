@@ -101,6 +101,14 @@ export function pieceArt(id, len, flat) {
   if (flat) return `<svg viewBox="0 0 ${w} 100" aria-hidden="true">${art}</svg>`;
   return `<svg viewBox="0 0 100 ${w}" aria-hidden="true"><g transform="translate(100 0) rotate(90)">${art}</g></svg>`;
 }
+// The same choice as pieceArt, for the 3D pen (pen3d.js): what the piece is, its paint and its straw.
+export function pieceKind(id, len) {
+  const n = id.charCodeAt(0) - 66;
+  if (id === 'A') return { kind: 'goat' };
+  if (len === 3) return { kind: 'tractor', color: TRACTOR_COLORS[((n % 5) + 5) % 5] };
+  if (n % 3 === 2) return { kind: 'crate' };
+  return { kind: 'hay', tone: ((n % 2) + 2) % 2 };
+}
 export const postArt = () => `<svg viewBox="0 0 100 100" aria-hidden="true">${POST}</svg>`;
 
 export function pieceName(id, len, flat) {
