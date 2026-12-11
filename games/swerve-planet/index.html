@@ -1107,6 +1107,8 @@ const post = new THREE.ShaderMaterial({
       float aa = 1.2 / cell;
       float dotm = 1.0 - smoothstep(rad - aa, rad + aa, length(f));
       vec3 ink = vec3(0.078, 0.051, 0.141);
+      vec3 hi = max(col - 0.78, 0.0);
+      col = min(col, 0.78) + 0.22 * (1.0 - exp(-hi / 0.22));
       col = mix(col, col * 0.3 + ink * 0.5, dotm * 0.8 * dots);
       col = mix(col, ink, edge * 0.85);
       float ang = atan(cc.y, cc.x);
@@ -1130,7 +1132,8 @@ postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
 // ================================================================ materials & textures
 const grad = new THREE.DataTexture(new Uint8Array([95, 95, 95, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
 grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.generateMipmaps = false; grad.needsUpdate = true;
-const toon = (color, extra) => new THREE.MeshToonMaterial(Object.assign({ color, gradientMap: grad }, extra || {}));
+// Dec 2026 look: smooth, lit materials with a soft gloss (was banded toon shading); the ink lines stay
+const toon = (color, extra) => new THREE.MeshPhongMaterial(Object.assign({ color, shininess: 24, specular: 0x2b2536 }, extra || {}));
 const inkBasic = new THREE.MeshBasicMaterial({ color: INK });
 const inkHull = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 
@@ -1347,7 +1350,7 @@ const mkFrame = () => ({ p: new V3(), q: new Q(), f: new V3(), u: new V3(), r: n
 const FR = mkFrame(), FC = mkFrame(), FB = mkFrame(), FX = mkFrame();
 
 // ================================================================ sky, sky planet, far highways, ground
-const SUN_DIR = new V3(0.36, 0.78, -0.5).normalize();
+const SUN_DIR = new V3(0.42, 0.40, -0.81).normalize();   // low evening sun (about 23 degrees up) for long shadows
 const skyMat = new THREE.ShaderMaterial({
   uniforms: { sunDir: { value: SUN_DIR }, storm: { value: 0 }, flash: { value: 0 }, time: { value: 0 } },
   vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -1432,22 +1435,28 @@ groundTex.repeat.set(10000 / 600, 10000 / 600);
 ground.position.y = GROUND;
 scene.add(ground);
 
-const hemi = new THREE.HemisphereLight(0xcbb8ff, 0x5a2d6e, 0.62);
+const HEMI_I = 0.44, SUN_I = 1.6, RIM_I = 0.8;
+const hemi = new THREE.HemisphereLight(0xaab4ff, 0x4a2552, HEMI_I);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff1d6, 0.95);
+const sun = new THREE.DirectionalLight(0xffc27a, SUN_I);   // warm, hard, low
 const SHADOW_EXT = 185, SHADOW_SIZE = isTouch ? 1536 : 2048;
 sun.castShadow = true;
 sun.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE);
 Object.assign(sun.shadow.camera, { left: -SHADOW_EXT, right: SHADOW_EXT, top: SHADOW_EXT, bottom: -SHADOW_EXT, near: 20, far: 1300 });
-sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5;
+sun.shadow.bias = -0.0009; sun.shadow.normalBias = 0.6;
 sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun); scene.add(sun.target);
+// a cool rim light from the side away from the sun, so edges read against the dark
+const RIM_DIR = new V3(-SUN_DIR.x, 0.55, -SUN_DIR.z).normalize();
+const rim = new THREE.DirectionalLight(0x86aeff, RIM_I);
+rim.position.copy(RIM_DIR).multiplyScalar(100);
+scene.add(rim);
 const LIGHT_X = new V3().crossVectors(WUP, SUN_DIR).normalize(), LIGHT_Y = new V3().crossVectors(SUN_DIR, LIGHT_X).normalize();
 
 // ================================================================ cars (merged geometry, vertex colours)
 const geoCache = {};
 const G = (key, make) => geoCache[key] || (geoCache[key] = make());
-const carMat = toon('#ffffff', { vertexColors: true });
+const carMat = toon('#ffffff', { vertexColors: true, shininess: 90, specular: 0x7a7390 });   // glossy car paint
 const lightMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 const shadowMat = new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.28, depthWrite: false });
 const beamMat = new THREE.MeshBasicMaterial({ map: beamTex, color: '#ffe9a8', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
@@ -2983,8 +2992,9 @@ function updateEnv(dt) {
     if (inTunnel && !env.inTunnel) pop('LIGHTS ON!', 'small');
   }
   env.inTunnel = inTunnel;
-  hemi.intensity = 0.62 * (1 - 0.62 * env.dark) * (1 - 0.32 * env.storm);
-  sun.intensity = 0.95 * (1 - 0.72 * env.storm);
+  hemi.intensity = HEMI_I * (1 - 0.55 * env.dark) * (1 - 0.2 * env.storm);
+  sun.intensity = SUN_I * (1 - 0.72 * env.storm);
+  rim.intensity = RIM_I * (1 - 0.5 * env.storm) * (1 - 0.6 * env.dark);
   _fc.copy(HORIZON).lerp(STORM_FOG, env.storm).lerp(TUNNEL_FOG, env.dark * 0.85);
   scene.fog.color.copy(_fc);
   scene.fog.near = lerp(380, 150, env.storm); scene.fog.far = lerp(1050, 720, env.storm);
@@ -4650,9 +4660,15 @@ function buildArena(sport) {
   sc.fog = new THREE.Fog(HORIZON.clone(), 90, 360);
   const skyM = new THREE.Mesh(sky.geometry, skyMat); skyM.renderOrder = -10; skyM.frustumCulled = false; sc.add(skyM);
   const deco = new THREE.Group(); deco.add(giant.clone()); sc.add(deco);
-  sc.add(new THREE.HemisphereLight(0xd8c8ff, 0x6a3d5e, 0.72));
-  const sunA = new THREE.DirectionalLight(0xfff1d6, 0.85); sunA.position.set(30, 80, 20); sc.add(sunA);
-  const w = { scene: sc, sky: skyM, deco, cfg };
+  sc.add(new THREE.HemisphereLight(0xb8baff, 0x5a3052, 0.5));
+  // the same low warm sun as the freeway, casting long shadows across the floor, plus the cool rim
+  const sunA = new THREE.DirectionalLight(0xffc27a, 1.45);
+  sunA.castShadow = true; sunA.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE);
+  Object.assign(sunA.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 10, far: 420 });
+  sunA.shadow.bias = -0.0008; sunA.shadow.normalBias = 0.08; sunA.shadow.camera.updateProjectionMatrix();
+  sunA.position.copy(SUN_DIR).multiplyScalar(200); sc.add(sunA); sc.add(sunA.target);
+  const rimA = new THREE.DirectionalLight(0x86aeff, 0.7); rimA.position.copy(RIM_DIR).multiplyScalar(100); sc.add(rimA);
+  const w = { scene: sc, sky: skyM, deco, cfg, sunA };
   // the floor / field
   let floorTex;
   if (sport === 'hoops') { floorTex = hoopsFloorTexFn(); floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; }
@@ -4750,6 +4766,15 @@ function buildArena(sport) {
   w.starIM = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: starCardTex, alphaTest: 0.45, side: THREE.DoubleSide }), 400);
   w.starIM.frustumCulled = false; w.starIM.count = 0;
   sc.add(w.starIM);
+  // everything solid in the arena casts and catches the evening shadows (not the sky, the crowd cards or the players' own shader)
+  sc.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o === skyM) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!m || m.isShaderMaterial || m.isMeshBasicMaterial || m.isSpriteMaterial || m.transparent) return;
+    let p = o.parent, inDeco = false; while (p) { if (p === deco) { inDeco = true; break; } p = p.parent; }
+    if (inDeco) return;
+    o.castShadow = true; o.receiveShadow = true;
+  });
   return w;
 }
 function ensureArena(sport) {
@@ -6069,6 +6094,7 @@ function carUpdate(dt) {
   Sound.drive(player.v, player.boosting ? 1 : 0, game.state === 'play' || game.state === 'dying', env.storm * (1 - env.dark));
 }
 const mainInfo = { calls: 0, tris: 0 };
+const _arenaFwd = new V3(), _arenaFoc = new V3();
 function render() {
   const u = post.uniforms;
   u.time.value = game.time;
@@ -6077,7 +6103,12 @@ function render() {
   u.boost.value = damp(u.boost.value, player.boosting ? 1 : 0, 6, 1 / 60);
   u.flash.value = game.flash; u.hit.value = game.hit; u.ghost.value = car ? stealthLook : 0;
   if (!car) u.storm.value = 0;
-  u.edgeK.value.set(car ? 0.30 : 0.55, car ? 0.62 : 1.0); u.dots.value = car ? 1 : 0.6;
+  u.edgeK.value.set(car ? 0.30 : 0.55, car ? 0.62 : 1.0); u.dots.value = car ? 0.45 : 0.3;
+  if (!car && A.W && A.W.sunA) {   // keep the arena's shadow box around what the camera sees
+    const sa = A.W.sunA; camera.getWorldDirection(_arenaFwd);
+    _arenaFoc.copy(camera.position).addScaledVector(_arenaFwd, 26); _arenaFoc.y = 0;
+    sa.target.position.copy(_arenaFoc); sa.position.copy(_arenaFoc).addScaledVector(SUN_DIR, 200);
+  }
   renderer.info.autoReset = false; renderer.info.reset();
   renderer.setRenderTarget(RT); renderer.render(car ? scene : A.W.scene, camera);
   mainInfo.calls = renderer.info.render.calls; mainInfo.tris = renderer.info.render.triangles;
