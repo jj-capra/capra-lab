@@ -64,6 +64,9 @@ button, input { font-family: var(--ui); }
 /* ---------- stage ---------- */
 #stage { flex: 1; min-height: 0; position: relative; }
 #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+/* the 3D course (course3d.js) sits under #cv, with a soft dark edge so the light reads as evening */
+.course3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.course3d-vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 42% 38%, rgba(8,6,18,0) 52%, rgba(8,6,18,.42) 100%); }
 #cv:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 #bubbles { position: absolute; left: 0; right: 0; top: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; pointer-events: none; z-index: 3; }
 .bcol { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -3783,16 +3786,19 @@ function tick(ts) {
 function render(now) {
   const ctx = RD.ctx; if (!ctx || !G.hole) return;
   if (CAM.on) return renderChase(now);
-  buildStatic(G.hole);
   let shx = 0, shy = 0;
   if (RD.shake > 0) { shx = (Math.random() - 0.5) * RD.shake; shy = (Math.random() - 0.5) * RD.shake; RD.shake *= 0.86; if (RD.shake < 0.3) RD.shake = 0; }
+  const t = G.clock, h = G.hole;
+  if (RD.camFor !== h.id) fitCamera(h);
+  // the 3D course (course3d.js) draws the ground and everything that stands up underneath this canvas; without it, the comic course
+  const real = !!(RD.g3 && RD.g3.draw(h, t, shx, shy));
+  if (!real) buildStatic(h);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, RD.cv.width, RD.cv.height);
-  ctx.drawImage(RD.stat, shx * RD.dpr * RD.s, shy * RD.dpr * RD.s);
+  if (!real) ctx.drawImage(RD.stat, shx * RD.dpr * RD.s, shy * RD.dpr * RD.s);
   ctx.setTransform(RD.dpr * RD.s, 0, 0, RD.dpr * RD.s, RD.dpr * (RD.ox + shx * RD.s), RD.dpr * (RD.oy + shy * RD.s));
-  const t = G.clock, h = G.hole;
   const active = ['aim', 'npc', 'remote', 'roll'].includes(G.state) ? ballOf(G.cur) : null;
-  drawMovers(ctx, h, t, active);
+  drawMovers(ctx, h, t, active, real);
   drawSpag(ctx, now);
   const near = G.balls.some(b => b.kind === 'p' && vlen(b.x - h.cup.x, b.y - h.cup.y) < 48);
   drawFlag(ctx, h, now, near);
@@ -6042,6 +6048,8 @@ function boot() {
   unstick();
   setBackdropHole();
   rdResize($('#cv'));
+  // the course in 3D, with three.js (Dec 11 2026); if it can't load, the comic course stays
+  import('./course3d.js').then((m) => m.attach({ RD, W, H, drawHoleStatic, camStatic, camMovers })).catch(() => {});
   initSpin(); initInput(); initChat(); initMic(); bindUI();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { RD.statKey = ''; thumbsFor = ''; });
   requestAnimationFrame(frame);

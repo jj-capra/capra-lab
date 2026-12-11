@@ -42,12 +42,15 @@ async function buildPrimalSurvival() {
   console.log('built public/primal-survival/');
 }
 
-/* Par-Tee Time is one self-contained page */
+/* Par-Tee Time is one page, plus its 3D course (three.js, from node_modules) bundled into one module
+   that the page loads once it's up (without it the comic course stays) */
 async function buildParTeeTime() {
-  const out = path.join(ROOT, 'public', 'par-tee-time');
+  const game = path.join(ROOT, 'games', 'par-tee-time'), out = path.join(ROOT, 'public', 'par-tee-time');
   await fs.rm(out, { recursive: true, force: true });
   await fs.mkdir(out, { recursive: true });
-  await fs.copyFile(path.join(ROOT, 'games', 'par-tee-time', 'index.html'), path.join(out, 'index.html'));
+  await fs.copyFile(path.join(game, 'index.html'), path.join(out, 'index.html'));
+  const esbuild = await import('esbuild');
+  await esbuild.build({ entryPoints: [path.join(game, 'course3d.js')], bundle: true, minify: true, format: 'esm', target: ['safari15', 'chrome100'], outfile: path.join(out, 'course3d.js'), logLevel: 'warning', legalComments: 'none' });
   console.log('built public/par-tee-time/');
 }
 
