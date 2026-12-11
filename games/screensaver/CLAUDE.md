@@ -46,6 +46,37 @@ Lab.
   that day ends (`paid` on the day's board, so once).
 - Solo for now (JC: "Solo first"); a party room can come later.
 
+## Big moments (JC, Dec 10 2026)
+
+JC wanted more action, bright point numbers and epic scenes in Capra Lab games; he tried a private
+preview of these moments and said "Yes let's do it". All of it is show only: the points are
+exactly `points()` from `shared/board.mjs`, so the server's replay, today's boards and the board
+are unchanged. Don't move scoring into the page to pay for a shout-out or a streak.
+
+- **Every bounce** sparks where the box meets the wall, the wall flashes the box's color, and a
+  note plays (`bounceCheck`).
+- **The last five seconds** of the 25 count down big over the board; the corner markers pulse.
+- **Into the corner** the last five steps play in slow motion, the camera closes in on the answer
+  with black bars, "IT'S GONNA HIT…" beats with a heartbeat (`play(..., slow)`, `cam`, `SLOW`).
+- **A perfect corner**: a white freeze frame, then rings, confetti and sparks, a shake, rainbow
+  walls, a PERFECT CORNER! burst, the points huge (+N) with their parts (CORNER, LEVEL, SPEED:
+  the same sum as `points()`), and the number flies into the score, which rolls up (`land`,
+  `celebrate`, `rollScore`). A miss: a red static frame, MISSED! or TIME!, IT HIT X, a cracked
+  marker, a breaking heart, and STREAK OVER after three or more.
+- **Shout-outs** (bragging only): LIGHTNING CALL under 3 s, an N-BOUNCE BANK SHOT for three or
+  more bounces after the pause, THREADED THE GAP when the corner is in another room, and streaks
+  (DOUBLE!, ON FIRE! with a fire trail from 3, UNSTOPPABLE!, LEGENDARY!, SCREENSAVER LEGEND! at 10).
+- **Banners** sweep across for the first board, every fifth level and when rooms join.
+- **The run's end**: the score counts up; level, corners, best streak and lightning calls; a new
+  best on this phone (`screensaver.best`) gets fireworks. The results text is unchanged.
+- **Sound** is all made in the page (Web Audio, no files), with SOUND ON/OFF in the home bar
+  (`screensaver.sound`). Reduced motion keeps the moments but drops the zoom, shake and most
+  particles.
+- **Sideways** (JC: "maximize viewport in landscape"): the screen is as tall as the phone
+  (`--lab-h`), with the level, score, lives and result beside it (`relayout`). The page's own
+  `#fx` canvas and `#pops` layer sit over everything; delayed effects belong to one board (`later`
+  drops them when the board or the run ends).
+
 ## Files
 
 - `shared/board.mjs`: the field, the bouncing, corner pockets, the level generator (seeded; it picks

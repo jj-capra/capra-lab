@@ -90,27 +90,83 @@
   .board li small { display: block; font-size: 11px; color: var(--dim); font-weight: 800; }
 
   /* ---------- the game ---------- */
+  #game { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "hud" "box" "prompt"; gap: 8px; max-width: 620px; margin: 0 auto;
+    padding: 0 calc(var(--sr) + 10px) 0 calc(var(--sl) + 10px); }
+  #game > *, #game .side > * { min-width: 0; }   /* a long line wraps instead of pushing the page wider than the phone */
+  #game .side { display: contents; }
+  #game .bar { grid-area: bar; width: 100%; padding-left: 4px; padding-right: 4px; }
   #game .bar .lvl { font: 400 28px/1 var(--vt); color: var(--osd); letter-spacing: 0.06em; }
-  #game .bar .pts { font: 400 28px/1 var(--vt); color: var(--yellow); min-width: 40px; text-align: right; }
-  .stage { max-width: 600px; margin: 0 auto; padding: 0 calc(var(--sr) + 10px) 0 calc(var(--sl) + 10px); display: grid; gap: 8px; }
-  .hud { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+  #game .bar .pts { font: 400 34px/1 var(--vt); color: var(--yellow); min-width: 40px; text-align: right; text-shadow: 0 0 10px rgba(255, 210, 63, 0.5); }
+  .pts.bump { animation: bump 0.35s ease-out; }
+  @keyframes bump { 40% { transform: scale(1.35); color: #fff; } }
+  .hud { grid-area: hud; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; flex-wrap: wrap; }
   .lives { font-size: 22px; letter-spacing: 4px; color: var(--red); }
-  .lives i { font-style: normal; opacity: 0.25; }
+  .lives i { font-style: normal; opacity: 0.25; display: inline-block; }
+  .lives i.lost { animation: heart 0.9s ease-out; }
+  @keyframes heart { 0% { opacity: 1; transform: scale(1); } 25% { opacity: 1; transform: scale(1.9) rotate(-12deg); color: #fff; } 60% { opacity: 0.9; transform: scale(1.2) rotate(18deg) translateY(10px); } 100% { opacity: 0.25; transform: none; } }
+  .streak { font: 400 24px/1 var(--vt); letter-spacing: 0.08em; color: var(--yellow); }
+  .streak.fire { color: #FF8A3B; text-shadow: 0 0 10px rgba(255, 138, 59, 0.9); animation: flick 0.4s steps(2) infinite; }
+  @keyframes flick { 50% { color: #FFE14D; } }
   .osd { font: 400 26px/1 var(--vt); color: var(--osd); letter-spacing: 0.08em; text-shadow: 0 0 8px rgba(98, 255, 138, 0.6); }
   .osd.pause { animation: blink 1s steps(2) infinite; }
   @keyframes blink { 50% { opacity: 0.35; } }
-  .screen-box { position: relative; border-radius: 16px; padding: 8px; background: linear-gradient(#262942, #111325); border: 3px solid var(--ink); box-shadow: 0 0 0 2px #333866; }
-  #cv { display: block; width: 100%; border-radius: 10px; background: #000; touch-action: none; }
-  .prompt { text-align: center; display: grid; gap: 8px; min-height: 104px; align-content: start; padding: 2px 0 calc(var(--sb) + 10px); }
+  .gbox { grid-area: box; }
+  .screen-box { position: relative; width: max-content; max-width: 100%; margin: 0 auto; border-radius: 16px; padding: 8px; background: linear-gradient(#262942, #111325);
+    border: 3px solid var(--ink); box-shadow: 0 0 0 2px #333866; overflow: hidden; }
+  #cv { display: block; border-radius: 10px; background: #000; touch-action: none; }
+  /* the last five seconds, big over the board */
+  .count { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font: 400 140px/1 var(--vt); color: var(--red); opacity: 0; text-shadow: 0 0 24px rgba(255, 77, 94, 0.9); }
+  .count.go { animation: count 0.9s ease-out; }
+  @keyframes count { 0% { opacity: 0.9; transform: scale(1.6); } 100% { opacity: 0; transform: scale(0.9); } }
+  /* the slow motion into the corner */
+  .chant { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; pointer-events: none; font: 400 clamp(26px, 7vw, 40px)/1 var(--display); letter-spacing: 0.05em;
+    color: #fff; -webkit-text-stroke: 2px #000; paint-order: stroke fill; text-shadow: 3px 3px 0 #000; opacity: 0; transition: opacity 0.2s; }
+  .chant.on { opacity: 1; animation: beat 0.5s ease-in-out infinite; }
+  @keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.12); } }
+  .prompt { grid-area: prompt; text-align: center; display: grid; gap: 8px; min-height: 104px; align-content: start; padding: 2px 0 calc(var(--sb) + 10px); }
   .prompt .say { margin: 0; font: 400 clamp(22px, 7.2vw, 30px)/1 var(--vt); letter-spacing: 0.04em; text-wrap: balance; }
-  .stage > * { min-width: 0; }   /* a long line wraps instead of pushing the page wider than the phone */
   .prompt .say.good { color: var(--osd); }
   .prompt .say.bad { color: var(--red); }
   .prompt .soon { margin: 0; font: 400 22px/1 var(--vt); letter-spacing: 0.12em; color: var(--dim); }
   .timer { height: 12px; border-radius: 999px; background: var(--panel2); overflow: hidden; border: 2px solid var(--ink); }
   .timer i { display: block; height: 100%; background: var(--osd); transform-origin: left; }
   .timer.low i { background: var(--red); }
-  .big { text-align: center; font: 400 clamp(80px, 26vw, 128px)/0.85 var(--vt); color: var(--osd); text-shadow: 4px 0 var(--pink), -4px 0 var(--cyan); }
+  .big { text-align: center; font: 400 clamp(90px, 28vw, 150px)/0.85 var(--vt); color: var(--osd); text-shadow: 4px 0 var(--pink), -4px 0 var(--cyan); }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .stats div { background: var(--panel2); border-radius: 12px; padding: 8px 4px; text-align: center; }
+  .stats b { display: block; font: 400 30px/1 var(--vt); color: var(--yellow); }
+  .stats small { font-size: 11px; font-weight: 800; color: var(--dim); }
+  .right { display: flex; gap: 8px; }
+  #soundBtn { font-size: 18px; }
+
+  /* ---------- big moments: pops, banners, the effects layer (JC, Dec 10 2026) ---------- */
+  #fx { position: fixed; left: 0; top: 0; width: 100vw; height: var(--lab-h, 100dvh); pointer-events: none; z-index: 24; }
+  #pops { position: fixed; inset: 0 0 auto; height: var(--lab-h, 100dvh); pointer-events: none; z-index: 26; overflow: hidden; }
+  .pop { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; text-align: center; }
+  .pop > span { display: inline-block; position: relative; isolation: isolate; animation: popin var(--d, 1.4s) cubic-bezier(0.2, 1.4, 0.4, 1) forwards; }
+  @keyframes popin { 0% { transform: scale(0.2) rotate(-10deg); opacity: 0; } 12% { transform: scale(1.18) rotate(3deg); opacity: 1; } 22% { transform: scale(1) rotate(-2deg); }
+    80% { transform: translateY(-8px); opacity: 1; } 100% { transform: translateY(-28px) scale(0.96); opacity: 0; } }
+  .burst span { font: 400 clamp(46px, 12vw, 92px)/0.9 var(--display); color: var(--yellow); -webkit-text-stroke: 3px #000; paint-order: stroke fill; text-shadow: 5px 6px 0 #000; padding: 0.45em 0.7em; letter-spacing: 0.03em; }
+  .burst span::before { content: ""; position: absolute; inset: -18% -6%; z-index: -1; background: var(--pink);
+    clip-path: polygon(50% 0%, 58% 22%, 79% 6%, 72% 32%, 98% 26%, 80% 46%, 100% 60%, 76% 66%, 86% 92%, 62% 78%, 50% 100%, 38% 78%, 14% 92%, 24% 66%, 0% 60%, 20% 46%, 2% 26%, 28% 32%, 21% 6%, 42% 22%); }
+  .burst.miss span { color: #fff; }
+  .burst.miss span::before { background: var(--red); }
+  .ptsPop span { font: 400 clamp(84px, 24vw, 170px)/0.85 var(--vt); color: var(--osd); text-shadow: 5px 0 var(--pink), -5px 0 var(--cyan), 0 0 34px rgba(98, 255, 138, 0.85); }
+  .tagPop span { font: 800 15px/1 Inter, system-ui, sans-serif; background: #000; border: 2px solid var(--osd); color: var(--paper); padding: 7px 11px; border-radius: 999px; }
+  .tagPop span b { color: var(--osd); font-weight: 900; }
+  .call span { font: 400 clamp(32px, 8vw, 58px)/1 var(--display); color: var(--cyan); -webkit-text-stroke: 2px #000; paint-order: stroke fill; text-shadow: 4px 4px 0 #000; letter-spacing: 0.04em; }
+  .hot span { font: 400 clamp(40px, 10vw, 72px)/1 var(--display); letter-spacing: 0.04em; background: linear-gradient(#FFF59A, #FFD23F 35%, #FF8A3B 65%, #FF3B3B);
+    -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(4px 5px 0 #000); }
+  .small span { font: 400 26px/1 var(--vt); color: var(--paper); letter-spacing: 0.06em; text-shadow: 2px 2px 0 #000; }
+  .fly { position: fixed; z-index: 27; pointer-events: none; transform: translate(-50%, -50%); font: 400 64px/1 var(--vt); color: var(--yellow); text-shadow: 0 0 18px rgba(255, 210, 63, 0.9); }
+  .sweep { position: absolute; left: 0; right: 0; top: 38%; display: grid; justify-items: center; gap: 4px; padding: 14px 0; background: var(--yellow); border-block: 4px solid #000;
+    transform: skewY(-4deg); animation: sweep 1.3s cubic-bezier(0.6, 0, 0.3, 1) forwards; }
+  .sweep b { font: 400 clamp(40px, 10vw, 76px)/0.9 var(--display); color: #000; letter-spacing: 0.04em; }
+  .sweep small { font: 400 24px/1 var(--vt); color: #000; letter-spacing: 0.1em; }
+  @keyframes sweep { 0% { transform: skewY(-4deg) translateX(-110%); } 22%, 72% { transform: skewY(-4deg) translateX(0); } 100% { transform: skewY(-4deg) translateX(110%); } }
+  /* the iPhone's safe areas, measured for the board's size */
+  #probeB, #probeT { position: fixed; left: 0; top: 0; width: 1px; height: var(--sb); visibility: hidden; pointer-events: none; }
+  #probeT { height: var(--st); }
 
   /* ---------- sheet, toast ---------- */
   .veil { position: fixed; inset: 0 0 auto; height: var(--lab-h, 100%); z-index: 40; background: rgba(0, 0, 0, 0.72); display: grid; align-items: end; justify-items: center; }
@@ -130,8 +186,15 @@
     .bar { max-width: 1180px; }
     .wrap { max-width: 1180px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; }
     .tv .title { font-size: min(5.6vw, 72px); }
+    #game { max-width: none; height: var(--lab-h, 100dvh); grid-template-columns: minmax(0, 1fr) minmax(230px, 290px); grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-areas: "box bar" "box hud" "box prompt"; column-gap: 14px; align-content: start;
+      padding: calc(var(--st) + 8px) calc(var(--sr) + 12px) calc(var(--sb) + 8px) calc(var(--sl) + 12px); }
+    #game .bar { padding: 0; }
+    .gbox { align-self: center; }
+    .hud { justify-content: center; }
+    .prompt { min-height: 0; padding-bottom: 0; }
   }
-  @media (prefers-reduced-motion: reduce) { .osd.pause { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .osd.pause, .chant.on, .streak.fire, .pts.bump, .lives i.lost { animation: none; } }
 </style>
 </head>
 <body>
@@ -139,7 +202,10 @@
 <section class="screen" id="home">
   <header class="bar">
     <capra-lab-chip></capra-lab-chip>
-    <button class="round-btn" type="button" data-help aria-label="How to play">?</button>
+    <div class="right">
+      <button class="round-btn" type="button" id="soundBtn" aria-label="Sound on or off">SOUND ON</button>
+      <button class="round-btn" type="button" data-help aria-label="How to play">?</button>
+    </div>
   </header>
   <main class="wrap">
     <div class="tv"><canvas id="demo" aria-hidden="true"></canvas><h1 class="title">SCREENSAVER</h1></div>
@@ -160,14 +226,14 @@
 </section>
 
 <section class="screen" id="game" hidden>
-  <header class="bar">
-    <button class="round-btn" type="button" id="quitBtn" aria-label="End run and count my points">✕</button>
-    <span class="lvl" id="lvl">LEVEL 1</span>
-    <span class="pts" id="pts">0</span>
-  </header>
-  <div class="stage">
-    <div class="hud"><span class="lives" id="lives" aria-label="Lives"></span><span class="osd" id="osd">▶ PLAY</span></div>
-    <div class="screen-box"><canvas id="cv" aria-label="The screensaver"></canvas></div>
+  <div class="gbox"><div class="screen-box" id="sbox"><canvas id="cv" aria-label="The screensaver"></canvas><div class="count" id="count" aria-hidden="true"></div><div class="chant" id="chant" aria-hidden="true">IT’S GONNA HIT…</div></div></div>
+  <div class="side">
+    <header class="bar">
+      <button class="round-btn" type="button" id="quitBtn" aria-label="End run and count my points">✕</button>
+      <span class="lvl" id="lvl">LEVEL 1</span>
+      <span class="pts" id="pts">0</span>
+    </header>
+    <div class="hud"><span class="lives" id="lives" aria-label="Lives"></span><span class="streak" id="streak"></span><span class="osd" id="osd">▶ PLAY</span></div>
     <div class="prompt" id="prompt" aria-live="polite"></div>
   </div>
 </section>
@@ -177,6 +243,9 @@
   <main class="wrap" id="overBody"></main>
 </section>
 
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="pops" aria-hidden="true"></div>
+<div id="probeB"></div><div id="probeT"></div>
 <div class="toast" id="toast" role="status"></div>
 <script type="module" src="/screensaver/game.js"></script>
 <script src="/lab/chip.js" defer></script>
