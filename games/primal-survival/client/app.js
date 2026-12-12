@@ -14,6 +14,7 @@ import { BEST_OF, roundSeed, spinOrder, respinRoll } from '../shared/versus.js';
 import { TUNE, BEATS } from '../shared/constants.js';
 import { gradeFor, epitaph } from '../shared/grade.js';
 import { badge, discSVG, fieldSVG } from './render.js';
+import { FIGS } from './figs.js';
 import { rankFor } from '../shared/ranks.js';
 import { keyCardBlob, readKeyCardFile } from './keycard.js';
 import { massLabel, speedLabel, inPeople, TO_LB, TO_MPH } from './format.js';
@@ -190,13 +191,34 @@ async function openBoard(scope) {
   }
 }
 
+/* Dec 2026 (JC: "I need most Capra lab games to be more realistic like You Toast"): the battlefield and the figures
+   are drawn in 3D once stage3d.js is up (three.js, bundled by the build); without WebGL the print versions stay.
+   Only looks: the draft and the year are untouched. */
+let F3 = null;
+function paintField(el, biome, members, outcome, day, fate) {
+  if (F3) {
+    try { if (F3.show(el, biome, members, outcome, day, fate)) return; } catch (e) { F3 = null; }
+  }
+  el.innerHTML = fieldSVG(biome, members);
+}
+function repaint3d() {
+  if (!$('viewDraft').classList.contains('hidden')) {
+    if (current || ROLES.some(r => squad[r])) renderField();
+    renderDiscs();
+    if (current && $('pool').children.length) renderPool();
+  }
+  if (!$('viewSeason').classList.contains('hidden') && lastRes && !timer) renderDay(lastRes);
+}
+import('./stage3d.js').then(m => m.start(FIGS)).then(f => { if (f) { F3 = f; repaint3d(); } }).catch(() => {});
+window.addEventListener('ps-figs', () => repaint3d());
+
 function renderField() {
   const members = ROLES.filter(r => squad[r]).map(r => ({ r, a: squad[r] }));
   if (!members.length && !current) {
     $('field').innerHTML = '<div class="empty">Spin to open a hunting ground.</div>';
     return;
   }
-  $('field').innerHTML = fieldSVG(current ? current.biome : null, members);
+  paintField($('field'), current ? current.biome : null, members, null, -1);
 }
 
 function renderDiscs() {
@@ -379,8 +401,10 @@ function renderDay(res) {
   const line = $('verdictLine');
   line.textContent = dayLine(res);
   line.classList.toggle('bad', !res.survived && !res.rallied);
-  $('seasonField').innerHTML = fieldSVG(res.terrain,
-    ROLES.map(r => ({ r, a: squad[r] })));
+  const outcome = {};
+  res.duels.forEach(d => { outcome[d.myRole] = !!d.won; });
+  const fate = !res.survived && !res.rallied ? 'dead' : res.day >= 365 ? 'won' : null;
+  paintField($('seasonField'), res.terrain, ROLES.map(r => ({ r, a: squad[r] })), outcome, res.day, fate);
   const el = $('duels');
   el.innerHTML = '';
   res.duels.forEach(d => {
@@ -426,9 +450,28 @@ function tick() {
   }
 
   renderDay(res);
-  if (!res.survived && !res.rallied) { season.alive = false; return finish(res); }
-  if (season.day >= 365) { season.alive = false; return finish(null); }
+  if (!res.survived && !res.rallied) { season.alive = false; return hold(() => finish(res)); }
+  if (season.day >= 365) { season.alive = false; return hold(() => finish(null)); }
   timer = setTimeout(tick, fast ? 8 : res.rallied ? 900 : 170);
+}
+
+/* the 3D field plays the last day out (each animal falling over, or the pack rearing up) before the result.
+   Only the wait: the run and its score are already settled. */
+let holdTimer = null, held = null;
+function hold(then) {
+  const ms = F3 && F3.holdMs ? F3.holdMs : 0;
+  if (!ms) return then();
+  held = then;
+  holdTimer = setTimeout(flushHold, ms);
+}
+/* runs the held finish now; if they already left the year for another screen, the run still counts and they stay there */
+function flushHold() {
+  clearTimeout(holdTimer); holdTimer = null;
+  const then = held; held = null;
+  if (!then) return;
+  const here = VIEWS.find(v => $(v) && !$(v).classList.contains('hidden'));
+  then();
+  if (here && here !== 'viewSeason') show(here);
 }
 
 $('pauseBtn').onclick = () => {
@@ -534,6 +577,7 @@ function shareCard(box, { sub, lines, grid }) {
   box.firstChild.set({ emoji: SHARE_EMOJI, title: 'Primal Survival', text, url: new URL('./', location.href).href.split('#')[0] });
 }
 function resetDraft() {
+  flushHold();
   squad = {}; respins = { era: 1, biome: 1 }; spun = 0; current = null; season = null; fast = false;
   $('spinZone').classList.remove('hidden');
   $('runBtn').classList.add('hidden');

@@ -11,6 +11,8 @@ import { ROLE_LABEL, BIOME_CLIMATE } from '../shared/constants.js';
 import { rating } from '../shared/engine.js';
 
 import { INK, BONE, ROLE_INK, figureOn } from './palette.js';
+import { FIGS } from './figs.js';
+import { splitSil } from './sil.js';
 
 /* role type sits on the same side as the figure: ink on light grounds */
 const typeOn = figureOn;
@@ -61,12 +63,22 @@ export function scene(a, w, groundY) {
 /* An animal, inked. Drawn twice: a fat black keyline underneath, the fill on
  * top, which is how a flat colour reads as drawn rather than pasted. */
 function creature(name, cx, cy, scale, fill) {
-  const d = SHAPES[SHAPE_OF[name] || 'cat'];
+  const shape = SHAPE_OF[name] || 'cat';
+  const d = SHAPES[shape];
   const g = '<g transform="translate(' + cx + ' ' + cy + ') scale(' + scale.toFixed(3) +
             ') translate(-60 -72)">';
-  return g +
-    '<path d="' + d + '" fill="none" stroke="' + INK + '" stroke-width="9" ' +
-    'stroke-linejoin="round" stroke-linecap="round"/>' +
+  const keyline = '<path d="' + d + '" fill="none" stroke="' + INK + '" stroke-width="9" ' +
+    'stroke-linejoin="round" stroke-linecap="round"/>';
+  /* Dec 2026 (JC: "I need most Capra lab games to be more realistic like You Toast"): the same keyline, with the
+     animal as a lit 3D figurine on it once stage3d.js has made one, shot in the box x -8 to 128, y -10 to 76 */
+  const fig = FIGS.get(shape + '|' + fill);
+  if (fig) {
+    const groove = splitSil(shape).innerD;
+    return g + keyline + '<image href="' + fig + '" x="-8" y="-10" width="136" height="86" ' +
+      'preserveAspectRatio="none"/>' + (groove ? '<path d="' + groove + '" fill="none" stroke="' + INK +
+      '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>' : '') + '</g>';
+  }
+  return g + keyline +
     '<path d="' + d + '" fill="' + fill + '" stroke="' + fill + '" stroke-width="2" ' +
     'stroke-linejoin="round" stroke-linecap="round"/></g>';
 }

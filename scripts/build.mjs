@@ -39,6 +39,9 @@ async function buildPrimalSurvival() {
   const html = await fs.readFile(path.join(game, 'client', 'index.html'), 'utf8');
   if (!html.includes('src="./app.js"')) throw new Error('primal-survival: index.html no longer loads ./app.js');
   await fs.writeFile(path.join(out, 'index.html'), html.replace('src="./app.js"', 'src="./client/app.js"'));
+  /* the 3D battlefield and figurines, bundled with three.js over the copied source (app.js loads it once it's up) */
+  const esbuild = await import('esbuild');
+  await esbuild.build({ entryPoints: [path.join(game, 'client', 'stage3d.js')], bundle: true, minify: true, format: 'esm', target: ['safari15', 'chrome100'], outfile: path.join(out, 'client', 'stage3d.js'), logLevel: 'warning', legalComments: 'none' });
   console.log('built public/primal-survival/');
 }
 

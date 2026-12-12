@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FILES = ['client/app.js', 'client/render.js', 'client/format.js', 'client/shapes.js',
+const FILES = ['client/app.js', 'client/render.js', 'client/format.js', 'client/shapes.js', 'client/sil.js', 'client/figs.js',
                'shared/engine.js', 'shared/grade.js', 'shared/roster.js', 'shared/constants.js', 'shared/versus.js',
                'server/api.js', 'server/stores.js', 'netlify/functions/api.mjs'];
 

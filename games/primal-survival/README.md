@@ -289,6 +289,32 @@ fetched. The offline build has no network at all, and a webfont that silently
 falls back to Arial takes the whole design with it. `npm run build` does not
 regenerate it; `node scripts/embed-font.mjs` does, if the face ever changes.
 
+### In 3D (Dec 2026)
+
+JC: "I need most Capra lab games to be more realistic like You Toast", in the
+mix picked on Goat Getaway (3D with the lab's ink outlines, objects easy to tell
+apart, a low warm key and a cool rim). Only looks: `shared/engine.js` and the
+score are untouched. `client/stage3d.js`, bundled with three.js by the lab's
+`scripts/build.mjs`, does two things:
+
+- **Figurines.** Every silhouette in `shapes.js` is stood up as a rounded 3D
+  figure (`sil.js` splits a shape into its areas, outer strokes and inner
+  grooves) and shot once onto a clear picture, kept as a blob URL in
+  `figs.js`. `render.js` lays that picture over the same 9px keyline, so cards,
+  discs and badges keep their print look with a lit animal on them.
+- **The battlefield.** The draft and year strips are a 3D diorama of the biome.
+  JC, Dec 11: "I don't like how they bounce ... a morphing of every scene and
+  they have different attack poses and fall over as they each die." So: one
+  place morphs into the next (ground, sky and fog blend; props grow out of the
+  ground and sink back in), each role takes attack poses every day (`POSES`,
+  `ATTACKS`; a shader bends the front half up or down), the losers of a day
+  reel back, and on the day the pack is beaten they topple one after another
+  and go grey. `app.js` holds the result screen for `F3.holdMs` while that plays
+  (`hold()`, `flushHold()`); the run is already settled by then.
+
+Without WebGL, `start()` gives null and everything draws flat, as before. The
+single-file build skips the 3D (its dynamic import fails offline).
+
 ## The roster
 
 262 animals across four eras — present day, Ice Age, Cretaceous and Paleozoic.
