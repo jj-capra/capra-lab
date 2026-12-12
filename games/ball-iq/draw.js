@@ -152,25 +152,73 @@ export function bubble(ctx, x, y, text, fs, color) {
   ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, by + h / 2 + 1); ctx.textBaseline = 'alphabetic';
 }
 
-// opts: { watch: [ids], calls: bool (show the teaching calls), now: ms for pulses }
+// The watch ring: a turning dashed ring round the player to watch (on the floor in 3D).
+export function watchRing(ctx, x, y, r, now) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(now / 900);
+  ctx.strokeStyle = INK; ctx.lineWidth = Math.max(5, r * 0.3); ctx.setLineDash([r * 0.5, r * 0.32]);
+  ctx.beginPath(); ctx.arc(0, 0, r * 1.62 + Math.sin(now / 200) * r * 0.1, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = TAPE; ctx.lineWidth = Math.max(3, r * 0.18); ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
+}
+
+// In 3D (Dec 2026) each player wears a tag over his head: his number (X3 on defense), or his position in football.
+export function tag(ctx, x, y, text, d, r) {
+  ctx.font = `800 ${Math.round(r * 1.15)}px Inter, system-ui, sans-serif`;
+  const w = Math.max(r * 2, ctx.measureText(text).width + r * 0.9), h = r * 2;
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2 + 1.5, y - h / 2 + 2, w, h, r) : ctx.rect(x - w / 2 + 1.5, y - h / 2 + 2, w, h); ctx.fill();
+  ctx.fillStyle = d ? RED : TAPE; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(2, r * 0.2);
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - h / 2, w, h, r) : ctx.rect(x - w / 2, y - h / 2, w, h); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = d ? PAPER : INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + 1); ctx.textBaseline = 'alphabetic';
+}
+// tags for every player, the farthest first; v.head(id) is the screen point over his head
+export function drawTags(ctx, v, run, label) {
+  const list = [];
+  for (const a of Object.values(run.actors)) {
+    const at = a.pos && v.head(a.id); if (!at) continue;
+    const t = label(a); if (t) list.push([at, t]);
+  }
+  list.sort((p, q) => p[0][1] - q[0][1]);
+  const r = Math.max(8, Math.min(13, v.s * v.tagK));
+  for (const [at, t] of list) tag(ctx, at[0], at[1] - r * 1.1, t.text, t.d, r);
+  return r;
+}
+// the calls: a bubble over the player (over his tag in 3D), a caption across the top
+export function drawCalls(ctx, v, run, fs, lift) {
+  for (const c of run.calls) {
+    if (run.time < c.t0 || run.time > c.t1) continue;
+    if (c.cap) { bubble(ctx, v.rect.x + v.rect.w / 2, v.rect.y + fs * 1.6, c.cap, fs, TAPE); continue; }
+    const a = run.actors[c.id]; if (!a || !a.pos) continue;
+    const at = v.head ? v.head(c.id) : v.P(a.pos[0], a.pos[1]); if (!at) continue;
+    bubble(ctx, Math.max(v.rect.x + 50, Math.min(v.rect.x + v.rect.w - 50, at[0])), Math.max(v.rect.y + fs * 1.5, at[1] - lift), c.text, fs);
+  }
+}
+
+// opts: { watch: [ids], calls: bool (show the teaching calls), now: ms for pulses, layer }
+// layer (3D, Dec 2026): 'floor' draws what lies on the floor (the marks, the watch ring, the pack line) onto the
+// floor's own picture; 'top' draws what floats over the 3D players (the swish, the tags, the calls). The players and
+// the ball are 3D then. With no layer it's the whole flat diagram, as before.
 export function drawPlay(ctx, v, run, opts = {}) {
-  const s = v.s, now = opts.now || 0, r = Math.max(9, s * 1.45);
-  for (const tr of run.trails) drawTrail(ctx, v, tr, run);
+  const s = v.s, now = opts.now || 0, r = Math.max(9, s * 1.45), layer = opts.layer;
+  if (layer !== 'top') for (const tr of run.trails) drawTrail(ctx, v, tr, run);
+  if (layer === 'floor') {
+    for (const id of opts.watch || []) { const a = run.actors[id]; if (a && a.pos) { const [x, y] = v.P(a.pos[0], a.pos[1]); watchRing(ctx, x, y, s * 1.45, now); } }
+    if (opts.calls && run.spec.arc16) packLine(ctx, v);
+    return;
+  }
   // the swish
   if (run.swish >= 0 && run.time - run.swish < 900) {
-    const k = (run.time - run.swish) / 900, h = v.P(HOOP[0], HOOP[1]);
+    const k = (run.time - run.swish) / 900, h = v.P3 ? v.P3(HOOP[0], HOOP[1], 10) : v.P(HOOP[0], HOOP[1]);
     ctx.strokeStyle = `rgba(255,210,63,${(1 - k).toFixed(2)})`; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(h[0], h[1], s * (1 + k * 3), 0, Math.PI * 2); ctx.stroke();
+  }
+  if (layer === 'top') {
+    const tr = drawTags(ctx, v, run, (a) => (a.id[0] === 'x' ? { text: 'X' + a.id.slice(1), d: true } : { text: a.id, d: false }));
+    if (opts.calls) drawCalls(ctx, v, run, Math.max(13, Math.min(22, s * 1.25)), tr * 2.6);
+    return;
   }
   const actors = Object.values(run.actors).sort((a, b) => (a.id[0] === 'x') - (b.id[0] === 'x')).reverse();
   for (const a of actors) {
     const [x, y] = v.P(a.pos[0], a.pos[1]), d = a.id[0] === 'x';
-    if (opts.watch && opts.watch.includes(a.id)) {
-      ctx.save(); ctx.translate(x, y); ctx.rotate(now / 900);
-      ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.setLineDash([r * 0.5, r * 0.32]);
-      ctx.beginPath(); ctx.arc(0, 0, r * 1.62 + Math.sin(now / 200) * 1.5, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = TAPE; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
-    }
+    if (opts.watch && opts.watch.includes(a.id)) watchRing(ctx, x, y, r, now);
     ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x + r * 0.15, y + r * 0.28, r, r * 0.8, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = d ? RED : TAPE; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(2, r * 0.18);
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -190,17 +238,12 @@ export function drawPlay(ctx, v, run, opts = {}) {
   ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(bx - br, by); ctx.lineTo(bx + br, by); ctx.moveTo(bx, by - br); ctx.lineTo(bx, by + br); ctx.stroke();
   // the teaching calls (in Chalk Talk and after you answer)
   if (opts.calls) {
-    if (run.spec.arc16) { // the pack line, 16 feet out
-      ctx.save(); ctx.transform(...v.M); ctx.strokeStyle = 'rgba(232,67,58,.85)'; ctx.lineWidth = 0.3; ctx.setLineDash([0.9, 0.7]);
-      ctx.beginPath(); ctx.arc(HOOP[0], HOOP[1], 16, -0.33, Math.PI + 0.33); ctx.stroke(); ctx.restore();
-    }
-    const fs = Math.max(13, Math.min(22, s * 1.25));
-    for (const c of run.calls) {
-      if (run.time < c.t0 || run.time > c.t1) continue;
-      if (c.cap) { const top = v.rect.y + fs * 1.6; bubble(ctx, v.rect.x + v.rect.w / 2, top, c.cap, fs, TAPE); continue; }
-      const a = run.actors[c.id]; if (!a) continue;
-      const [x, y] = v.P(a.pos[0], a.pos[1]);
-      bubble(ctx, Math.max(v.rect.x + 50, Math.min(v.rect.x + v.rect.w - 50, x)), Math.max(v.rect.y + fs * 1.5, y - r * 1.5), c.text, fs);
-    }
+    if (run.spec.arc16) packLine(ctx, v);
+    drawCalls(ctx, v, run, Math.max(13, Math.min(22, s * 1.25)), r * 1.5);
   }
+}
+// the pack line, 16 feet out
+function packLine(ctx, v) {
+  ctx.save(); ctx.transform(...v.M); ctx.strokeStyle = 'rgba(232,67,58,.85)'; ctx.lineWidth = 0.3; ctx.setLineDash([0.9, 0.7]);
+  ctx.beginPath(); ctx.arc(HOOP[0], HOOP[1], 16, -0.33, Math.PI + 0.33); ctx.stroke(); ctx.restore();
 }

@@ -3,7 +3,7 @@
 // basketball's (draw.js): a route solid, a motion zigzag, a pass dashed, a block a T, a defender's move red dots
 // (a blitz solid red).
 import { FIELD, LABEL, isDF } from './field.mjs';
-import { drawTrail, bubble } from './draw.js';
+import { drawTrail, watchRing, drawTags, drawCalls } from './draw.js';
 
 const INK = '#120E18', PAPER = '#FFF8EC', TAPE = '#FFD23F', RED = '#E8433A';
 const TURF = '#3F8F3B', TURF2 = '#37833A', OUT = '#2C5E2C';
@@ -66,9 +66,23 @@ export function drawField(ctx, v, goal = null) {
   ctx.restore();
 }
 
+// opts.layer (3D, Dec 2026): 'floor' the marks and the watch ring on the field's picture, 'top' the tags and calls
+// over the 3D players (see drawPlay in draw.js)
 export function drawFieldPlay(ctx, v, run, opts = {}) {
-  const s = v.s, now = opts.now || 0, r = Math.max(7, s * 1.12), hide = run.spec.hide;
-  for (const tr of run.trails) if (tr.pkind !== 'handoff') drawTrail(ctx, v, tr, run);
+  const s = v.s, now = opts.now || 0, r = Math.max(7, s * 1.12), hide = run.spec.hide, layer = opts.layer;
+  if (layer !== 'top') for (const tr of run.trails) if (tr.pkind !== 'handoff') drawTrail(ctx, v, tr, run);
+  if (layer === 'floor') {
+    for (const id of opts.watch || []) { const a = run.actors[id]; if (a && a.pos) { const [x, y] = v.P(a.pos[0], a.pos[1]); watchRing(ctx, x, y, s * 1.15, now); } }
+    return;
+  }
+  if (layer === 'top') {
+    const tr = drawTags(ctx, v, run, (a) => {
+      const d = isDF(a.id), label = (hide === 'o' && !d) || (hide === 'd' && d) ? '' : LABEL[a.id] || '';
+      return label ? { text: label, d } : null;
+    });
+    if (opts.calls) drawCalls(ctx, v, run, Math.max(12, Math.min(20, s * 1.25)), tr * 2.6);
+    return;
+  }
   const actors = Object.values(run.actors).sort((a, b) => isDF(b.id) - isDF(a.id));
   for (const a of actors) {
     const [x, y] = v.P(a.pos[0], a.pos[1]), d = isDF(a.id), line = ['c', 'lg', 'rg', 'lt', 'rt'].includes(a.id);
@@ -103,14 +117,5 @@ export function drawFieldPlay(ctx, v, run, opts = {}) {
   ctx.strokeStyle = PAPER; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-rx * 0.35, 0); ctx.lineTo(rx * 0.35, 0); ctx.stroke();
   for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(k * rx * 0.18, -ry * 0.28); ctx.lineTo(k * rx * 0.18, ry * 0.28); ctx.stroke(); }
   ctx.restore();
-  if (opts.calls) {
-    const fs = Math.max(12, Math.min(20, s * 1.25));
-    for (const c of run.calls) {
-      if (run.time < c.t0 || run.time > c.t1) continue;
-      if (c.cap) { bubble(ctx, v.rect.x + v.rect.w / 2, v.rect.y + fs * 1.6, c.cap, fs, TAPE); continue; }
-      const a = run.actors[c.id]; if (!a) continue;
-      const [x, y] = v.P(a.pos[0], a.pos[1]);
-      bubble(ctx, Math.max(v.rect.x + 50, Math.min(v.rect.x + v.rect.w - 50, x)), Math.max(v.rect.y + fs * 1.5, y - r * 1.6), c.text, fs);
-    }
-  }
+  if (opts.calls) drawCalls(ctx, v, run, Math.max(12, Math.min(20, s * 1.25)), r * 1.6);
 }

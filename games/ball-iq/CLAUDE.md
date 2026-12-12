@@ -90,3 +90,23 @@ it in Chalk Talk (the Playbook opens any term). Plays are mirrored at random, so
 - Progress: football keeps its own (`ball-iq.football.<handle>`, Chalk Talks seen as `f<track><level>`); basketball
   kept the keys it shipped with. The perfect-level shard's ref is `f<track><level>` for football. The results text says
   the sport: `🏈 Ball IQ · Football · Offense 3: Routes`.
+
+## In 3D (Dec 12 2026)
+
+JC asked for "most Capra lab games to be more realistic like You Toast" and picked Goat Getaway's mix: 3D with the lab's
+ink outlines, objects easy to tell apart, a low warm key light and a cool rim light. He saw the preview and said "Put it
+live".
+
+- `board3d.js` (three.js, bundled by `scripts/build.mjs` into `public/ball-iq/board3d.js`) puts a WebGL canvas under
+  each board's 2D canvas. `game.js` loads it after the page is up; `?flat`, no WebGL or any error keeps the flat
+  whiteboard, which still draws exactly as before.
+- Cameras: the half court from behind the play, the full court from the sideline (the attacked basket on the right),
+  football from behind the offense. Each fits its region to the board with a lens shift, so the iPhone buffer and the
+  full sideways screen stay as they were.
+- The floor is the old `drawCourt` / `drawField` painted once into a texture. The coach's marks (trails, watch rings,
+  the pack line) are drawn every frame onto a second floor texture through `opts.layer = 'floor'`; tags over heads,
+  the swish ring and the calls stay on the 2D canvas through `opts.layer = 'top'`, using the view's `P3` and `head`.
+- Players are merged inked 3D figures in the old team colors (offense yellow, defense red), with a stride, a defensive
+  stance, a three-point stance for linemen and release animations; the ball's height follows the flight's kind.
+- The engine, plays, quiz, clock and scoring did not change: nothing in `court.mjs`, `field.mjs`, `plays.mjs` or
+  `football.mjs` was touched.

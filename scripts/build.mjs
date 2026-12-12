@@ -242,6 +242,9 @@ async function buildBallIQ() {
   await fs.rm(out, { recursive: true, force: true });
   await fs.mkdir(out, { recursive: true });
   for (const f of ['index.html', 'game.js', 'court.mjs', 'draw.js', 'plays.mjs', 'field.mjs', 'draw-football.js', 'football.mjs']) await fs.copyFile(path.join(game, f), path.join(out, f));
+  // the 3D court and field (Dec 2026): board3d.js and three.js bundled into one module; game.js loads it after the page is up
+  const esbuild = await import('esbuild');
+  await esbuild.build({ entryPoints: [path.join(game, 'board3d.js')], bundle: true, minify: true, format: 'esm', target: ['safari15', 'chrome100'], outfile: path.join(out, 'board3d.js'), logLevel: 'warning', legalComments: 'none' });
   console.log('built public/ball-iq/');
 }
 

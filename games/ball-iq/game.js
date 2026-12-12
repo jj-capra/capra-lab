@@ -46,6 +46,10 @@ const levelOf = (t, i) => TR()[t].levels[i];
 const unlocked = (t, i) => ALL || i === 0 || ((progress()[t] || [])[i - 1] || {}).stars >= 1;
 
 /* ======================================================================= the board: a court that plays a play */
+// In 3D (Dec 12 2026): board3d.js draws the floor, the players and the ball under this canvas, and this canvas only
+// the tags and the calls over them. Until it loads, without WebGL, or with ?flat, the flat diagram as before.
+let Stage3D = null;
+if (!new URLSearchParams(location.search).has('flat')) import('./board3d.js').then((m) => { if (m.webglOK()) Stage3D = m.Stage; }).catch((e) => console.warn('ball iq: flat board', e));
 class Board {
   constructor(canvas, box) {
     this.cv = canvas; this.box = box; this.ctx = canvas.getContext('2d');
@@ -79,10 +83,19 @@ class Board {
   draw() {
     const { ctx, run } = this; if (!run || !this.W) return;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const opts = { watch: this.watch, calls: this.calls, now: performance.now() };
+    if (Stage3D && !this.flat) {
+      try {
+        if (!this.stage) this.stage = new Stage3D(this.box);
+        const kind = this.sp.key === 'f' ? 'field' : run.full ? 'full' : 'half';
+        const v = this.stage.render(kind, run, this.W, this.H, (c, fv) => this.sp.draw(c, fv, run, { ...opts, layer: 'floor' }));
+        if (v) { ctx.clearRect(0, 0, this.W, this.H); this.sp.draw(ctx, v, run, { ...opts, layer: 'top' }); return; }
+      } catch (e) { this.flat = true; console.error('ball iq 3d', e); }
+    }
     ctx.clearRect(0, 0, this.W, this.H); ctx.fillStyle = '#241C33'; ctx.fillRect(0, 0, this.W, this.H);
     const v = this.sp.view({ x: 0, y: 0, w: this.W, h: this.H }, run);
     this.sp.bg(ctx, v, run);
-    this.sp.draw(ctx, v, run, { watch: this.watch, calls: this.calls, now: performance.now() });
+    this.sp.draw(ctx, v, run, opts);
   }
 }
 const board = new Board($('board'), $('boardBox'));
