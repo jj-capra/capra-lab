@@ -4,7 +4,10 @@
 // The plays, the quiz and the scoring don't change: a PlayRun or FieldRun still decides where everybody is. This only
 // shows it. The court (or the field) is the flat drawing from draw.js / draw-football.js laid on the floor as a
 // picture, seen from behind the play (the half court and football) or from the sideline (the full court). The
-// players are 3D, yellow on offense and red on defense, each with a tag over his head (the overlay in game.js). The
+// players are 3D, yellow on offense and red on defense; a basketball player has a tag over his head (the overlay in
+// game.js), a football player wears his position on his jersey (JC, Dec 12: "The positions can be on the jersey where
+// the number normally is so you can see the football players better"): big block letters the overlay paints over the
+// chest point, since true-size lettering would be a few pixels tall on a phone. The
 // coach's marks lie on the floor like a TV telestrator: a second picture over the floor, redrawn every frame.
 //
 // Coordinates: the play's x across and y out from the baseline (feet; football yards, y downfield) become the world's
@@ -173,8 +176,9 @@ class Figure {
       return { hp, kn, sd };
     });
     this.top = new THREE.Object3D(); this.top.position.y = 0.53; this.torso.add(this.top);   // over the head, for the tag
+    this.chest = new THREE.Object3D(); this.chest.position.set(0, 0.17, 0); this.torso.add(this.chest);   // the jersey's lettering
     this.hand = new THREE.Object3D(); this.hand.position.set(0, -0.16, 0.02); this.arms[1].el.add(this.hand);
-    const S = sport === 'f' ? 2.05 : 6.8;   // yards or feet tall
+    const S = sport === 'f' ? 2.4 : 6.8;   // yards or feet tall (football players a size up, so they and their jerseys read)
     this.root.scale.setScalar(S); this.S = S;
     this.root.visible = false;
     world.scene.add(this.root);
@@ -406,12 +410,31 @@ class World {
 // The camera: its direction from the middle of the play and which points must fit in the picture. Half court and
 // football from behind the play, looking at the basket or downfield; the full court from the sideline, the basket
 // the offense attacks on the right (as the flat drawing has them).
+// Since Dec 12 (JC: "a landscape view would make everything bigger") the camera closes in on the part of the floor the
+// play uses: ext is [x0, x1, y0, y1], where anybody or the ball goes from the snap to the end, run ahead in game.js.
 const FRAME = {
-  half: { el: 58, az: 0, tgt: [0, 0, 16], fit: () => box([-25, 25], [-2, 35], [0, 8]).concat([[0, 13.2, 4]]) },
-  full: { el: 62, az: 90, tgt: [0, 0, 43], fit: () => box([-25, 25], [-1.5, 88.5], [0, 7.5]).concat([[0, 13.2, 4], [0, 13.2, 80]]) },
-  field: { el: 56, az: 0, tgt: [0, 0, -7], fit: () => box([-FIELD.HALF_W, FIELD.HALF_W], [-FIELD.Y0, -FIELD.Y1], [0, 2.4]) },
+  half: { el: 56, az: 0, fit: (e) => {
+    const xs = span(e[0] - 5, e[1] + 5, -25, 25, 32), z1 = Math.min(35, Math.max(24, e[3] + 5));
+    return box(xs, [-2, z1], [0, 8]).concat([[0, 13.2, 4]]);
+  } },
+  full: { el: 60, az: 90, fit: (e) => {
+    const zs = span(e[2] - 7, e[3] + 7, -1.5, 88.5, 52), p = box([-25, 25], zs, [0, 7.5]);
+    if (zs[0] < 12) p.push([0, 13.2, 4]); if (zs[1] > 72) p.push([0, 13.2, 80]);
+    return p;
+  } },
+  field: { el: 44, az: 0, fit: (e) => {
+    const xs = span(e[0] - 3, e[1] + 3, -FIELD.HALF_W - 1, FIELD.HALF_W + 1, 24), ys = span(Math.min(e[2], -2) - 3, Math.max(e[3], 4) + 3, FIELD.Y0 - 2, FIELD.Y1 + 6, 16);
+    return box(xs, [-ys[0], -ys[1]], [0, 2.7]);
+  } },
 };
+const WHOLE = { half: [-25, 25, -2, 35], full: [-25, 25, -1.5, 88.5], field: [-FIELD.HALF_W, FIELD.HALF_W, FIELD.Y0, FIELD.Y1] };
 function box(xs, zs, ys) { const o = []; for (const x of xs) for (const z of zs) for (const y of ys) o.push([x, y, z]); return o; }
+// a range a..b kept inside lo..hi and at least min long
+function span(a, b, lo, hi, min) {
+  if (b - a < min) { const m = (a + b) / 2; a = m - min / 2; b = m + min / 2; }
+  if (a < lo) { b += lo - a; a = lo; } if (b > hi) { a -= b - hi; b = hi; }
+  return [Math.max(lo, a), Math.min(hi, b)];
+}
 
 /* ------------------------------------------------------------------------------------------------- the stage */
 const RUN = { b: 16, f: 7 };   // a run, in feet or yards a second
@@ -431,21 +454,23 @@ export class Stage {
     c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     this.cam = new THREE.PerspectiveCamera(30, 1, 1, 3000);
     this.worlds = {}; this.frameKey = ''; this.size = [0, 0]; this.last = 0; this.pv = new THREE.Matrix4();
-    this.heads = new Map(); this.run = null; this.lastTime = 0;
+    this.heads = new Map(); this.chests = new Map(); this.run = null; this.lastTime = 0;
     this.tmp = new THREE.Vector3();
   }
   world(sport) { return this.worlds[sport] || (this.worlds[sport] = new World(sport)); }
 
   // place the camera for this kind and box, then shift the lens so the play sits in the middle
-  frame(kind, Wd, Ht, world) {
-    const key = kind + '|' + Wd + '|' + Ht;
+  frame(kind, Wd, Ht, world, ext) {
+    const e0 = ext && ext.every(Number.isFinite) ? ext : WHOLE[kind], key = kind + '|' + Wd + '|' + Ht + '|' + e0.map((n) => n.toFixed(1)).join(',');
     if (key === this.frameKey) return;
     this.frameKey = key;
     const F = FRAME[kind], cam = this.cam, u = world.u;
     cam.aspect = Wd / Ht; cam.fov = Wd / Ht < 1.2 ? 34 : 30; cam.near = 2 * u; cam.far = 3000 * u;
     const el = F.el * Math.PI / 180, az = F.az * Math.PI / 180;
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-    const tgt = new THREE.Vector3(...F.tgt), pts = F.fit().map((p) => new THREE.Vector3(...p));
+    const pts = F.fit(e0).map((p) => new THREE.Vector3(...p)), tgt = new THREE.Vector3();
+    for (const p of pts) tgt.add(p); tgt.multiplyScalar(1 / pts.length); tgt.y = 0;
+    this.tgt = tgt;
     const v = new THREE.Vector3(), mx = 0.035, my = 0.045;
     const size = (d) => {
       cam.position.copy(tgt).addScaledVector(dir, d); cam.lookAt(tgt); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
@@ -482,12 +507,12 @@ export class Stage {
 
   // Draw the play. drawMarks(ctx, view) paints the coach's marks on the floor's picture. Returns the view the overlay
   // draws its tags and calls with, or null to fall back to the flat drawing.
-  render(kind, run, Wd, Ht, drawMarks) {
+  render(kind, run, Wd, Ht, drawMarks, ext) {
     if (this.lost) return null;
     const sport = kind === 'field' ? 'f' : 'b', world = this.world(sport), u = world.u;
     if (this.size[0] !== Wd || this.size[1] !== Ht) { this.size = [Wd, Ht]; this.R.setSize(Wd, Ht, false); }
     world.setFloor(kind, run);
-    this.frame(kind, Wd, Ht, world);
+    this.frame(kind, Wd, Ht, world, ext);
     world.ink.uniforms.uRes.value.set(Wd * this.pr, Ht * this.pr); world.ink.uniforms.uW.value = 1.5 * this.pr;
     // the coach's marks
     const mc = world.markCtx;
@@ -502,7 +527,7 @@ export class Stage {
     this.R.render(world.scene, this.cam);
     // the view for the overlay
     const W = world.W, self = this;
-    this.heads.clear();
+    this.heads.clear(); this.chests.clear();
     const tp = this.tmp;
     for (const [id, f] of world.figs) {
       if (!f.root.visible) continue;
@@ -510,8 +535,13 @@ export class Stage {
       const e = this.pv.elements, w = e[3] * tp.x + e[7] * tp.y + e[11] * tp.z + e[15];
       if (w <= 1e-6) continue;
       this.heads.set(id, [((e[0] * tp.x + e[4] * tp.y + e[8] * tp.z + e[12]) / w + 1) / 2 * Wd, (1 - (e[1] * tp.x + e[5] * tp.y + e[9] * tp.z + e[13]) / w) / 2 * Ht]);
+      if (sport === 'f') {
+        f.chest.getWorldPosition(tp);
+        const w2 = e[3] * tp.x + e[7] * tp.y + e[11] * tp.z + e[15];
+        if (w2 > 1e-6) this.chests.set(id, [((e[0] * tp.x + e[4] * tp.y + e[8] * tp.z + e[12]) / w2 + 1) / 2 * Wd, (1 - (e[1] * tp.x + e[5] * tp.y + e[9] * tp.z + e[13]) / w2) / 2 * Ht]);
+      }
     }
-    const mid = FRAME[kind].tgt, mx = mid[0], my = sport === 'f' ? -mid[2] : mid[2];
+    const mid = this.tgt, mx = mid.x, my = sport === 'f' ? -mid.z : mid.z;
     const px = (dx, dy) => { const a = this.P3(mx - dx, my - dy, 0, W), b = this.P3(mx + dx, my + dy, 0, W); return a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 8; };
     const s = Math.max(px(0.5, 0), px(0, 0.5));   // pixels a foot (a yard) at the middle, the less foreshortened way
     return {
@@ -520,6 +550,7 @@ export class Stage {
       P: (x, y) => self.P3(x, y, 0, W) || [0, 0],
       P3: (x, y, h) => self.P3(x, y, h * u, W) || [0, 0],
       head: (id) => self.heads.get(id) || null,
+      chest: (id) => self.chests.get(id) || null,
     };
   }
 

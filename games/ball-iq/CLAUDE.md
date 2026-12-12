@@ -108,5 +108,13 @@ live".
   the swish ring and the calls stay on the 2D canvas through `opts.layer = 'top'`, using the view's `P3` and `head`.
 - Players are merged inked 3D figures in the old team colors (offense yellow, defense red), with a stride, a defensive
   stance, a three-point stance for linemen and release animations; the ball's height follows the flight's kind.
+- Same night, JC: "I think a landscape view would make everything bigger. The positions can be on the jersey where
+  the number normally is so you can see the football players better." Then "Put it live". Sideways (and only with
+  the 3D board, body class `b3d`), the play and Chalk Talk screens become a two-column grid: the board takes the full
+  height and all the width left by a 228–262 px column holding the header, question and choices. Each play's camera
+  fits the part of the floor it uses (`extentOf` in game.js runs the play ahead; `FRAME[kind].fit(ext)` in
+  board3d.js). Football has no tags over heads in 3D: `drawJerseys` letters each position over the chest point
+  (`view.chest`), linemen C/G/T, respecting `spec.hide`; football figures are 2.4 yd tall. True-size 3D jersey
+  lettering was tried and dropped: a few pixels tall on a phone.
 - The engine, plays, quiz, clock and scoring did not change: nothing in `court.mjs`, `field.mjs`, `plays.mjs` or
   `football.mjs` was touched.

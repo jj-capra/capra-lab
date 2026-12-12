@@ -76,7 +76,8 @@ export function drawFieldPlay(ctx, v, run, opts = {}) {
     return;
   }
   if (layer === 'top') {
-    const tr = drawTags(ctx, v, run, (a) => {
+    // in 3D the positions are lettered on the jerseys (JC, Dec 12), so no tags over the heads
+    const tr = v.persp && v.chest ? drawJerseys(ctx, v, run, hide) : drawTags(ctx, v, run, (a) => {
       const d = isDF(a.id), label = (hide === 'o' && !d) || (hide === 'd' && d) ? '' : LABEL[a.id] || '';
       return label ? { text: label, d } : null;
     });
@@ -118,4 +119,31 @@ export function drawFieldPlay(ctx, v, run, opts = {}) {
   for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(k * rx * 0.18, -ry * 0.28); ctx.lineTo(k * rx * 0.18, ry * 0.28); ctx.stroke(); }
   ctx.restore();
   if (opts.calls) drawCalls(ctx, v, run, Math.max(12, Math.min(20, s * 1.25)), r * 1.6);
+}
+
+// The 3D board's jerseys (JC, Dec 12 2026: "The positions can be on the jersey where the number normally is so you can
+// see the football players better"): each position in block letters over the player's chest, the linemen included,
+// nearest last so it sits on top; dark on the yellow offense, white with an ink edge on the red defense. True-size
+// lettering would be a few pixels tall on a phone, so the letters are a jersey's, blown up. Returns a tag's size for
+// the calls.
+const JERSEY = { c: 'C', lg: 'G', rg: 'G', lt: 'T', rt: 'T' };
+function drawJerseys(ctx, v, run, hide) {
+  const fs = Math.round(Math.max(11, Math.min(16, v.s * 1.3))), list = [];
+  for (const a of Object.values(run.actors)) {
+    if (!a.pos) continue;
+    const d = isDF(a.id), text = (hide === 'o' && !d) || (hide === 'd' && d) ? '' : JERSEY[a.id] || LABEL[a.id] || '';
+    const p = text && v.chest(a.id);
+    if (p) list.push({ p, text, d });
+  }
+  list.sort((a, b) => a.p[1] - b.p[1]);
+  ctx.save();
+  ctx.font = `900 ${fs}px "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  for (const { p, text, d } of list) {
+    const y = p[1] + fs * 0.06;
+    ctx.lineWidth = Math.max(2.4, fs * (d ? 0.3 : 0.24)); ctx.strokeStyle = d ? INK : PAPER; ctx.strokeText(text, p[0], y);
+    ctx.fillStyle = d ? PAPER : INK; ctx.fillText(text, p[0], y);
+  }
+  ctx.restore();
+  return Math.max(8, Math.min(13, v.s * 0.75));
 }

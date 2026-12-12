@@ -186,6 +186,14 @@
     .play-body, .learn-body { grid-template-columns: auto minmax(280px, 1fr); grid-template-rows: auto; column-gap: 18px; align-items: start; }
     .play-body .board, .learn-body .board { grid-row: 1 / span 4; height: calc(var(--lab-h, 100dvh) - var(--st) - var(--sb) - 92px); width: auto; max-width: calc(100vw - var(--sl) - var(--sr) - 360px); }
     .play-body .side, .learn-body .side { display: grid; gap: 10px; align-content: start; min-width: 0; }
+    /* the 3D board (Dec 12 2026, JC: "a landscape view would make everything bigger"): the court or field takes the
+       screen's whole height and all the width a slim column leaves; the header, the question and the choices stack in
+       that column. The board has no fixed shape: the 3D camera fits each play to it. */
+    .b3d #play, .b3d #learn { display: grid; grid-template-columns: minmax(0, 1fr) minmax(228px, 262px); grid-template-rows: auto minmax(0, 1fr); column-gap: 14px; height: var(--lab-h, 100dvh); min-height: 0; padding: 0 max(12px, var(--sr)) 0 max(12px, var(--sl)); }
+    .b3d #play > .bar, .b3d #learn > .bar { grid-column: 2; grid-row: 1; max-width: none; margin: 0; padding: calc(var(--st) + 8px) 0 6px; }
+    .b3d .play-body, .b3d .learn-body { display: contents; }
+    .b3d .play-body .board, .b3d .learn-body .board { grid-column: 1; grid-row: 1 / span 2; width: 100%; height: auto; max-width: none; aspect-ratio: auto; align-self: stretch; margin: calc(var(--st) + 8px) 0 calc(var(--sb) + 8px); }
+    .b3d .play-body .side, .b3d .learn-body .side { grid-column: 2; grid-row: 2; min-height: 0; overflow-y: auto; padding-bottom: calc(var(--sb) + 8px); }
     .choices { grid-template-columns: 1fr; gap: 7px; }
     .choice { min-height: 46px; font-size: 15px; }
     .book-body .wrap, .book-body { max-width: 1180px; }
