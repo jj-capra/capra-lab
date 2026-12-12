@@ -36,6 +36,16 @@ function linePath(pts) {
   return { pts: pts.length > 1 ? pts : [pts[0], pts[0]], acc: pts.length > 1 ? acc : [0, 0], total: acc[acc.length - 1] };
 }
 
+// The action camera (Dec 11 2026, JC: "It's impossible to tell what is going on in football. It needs to zoom in on
+// snap. I want way closer action camera shot."). The camera's frame is a box on the field in yards, worked out from
+// the play on every tick and eased toward, so a play films the same way every time and the test can check it: the
+// heart of the formation before the snap, a hard push in on the snap, then tight on the ball, leading where it's going
+// and turning to the receiver just before a throw. Whoever the question is about (the play's `cam.watch`) and any
+// group it needs (`cam.see`: 'o' the offense, 'd' the defense, 'box' the defenders lined up within 12 yards of the ball and 8
+// deep, 'runners' every route runner, 'dmovers' every defender with a scripted move) stays in the frame the whole play.
+export const CAM = { PRE: [10, 8, 7], TIGHT: [5, 3, 4.5], MIN: [7, 5], PAD: 1.5, START: 1.12, TRAIL: 10, AWAY: 13 };
+const OL5 = ['c', 'lg', 'rg', 'lt', 'rt'];
+
 export class FieldRun {
   constructor(spec, opts = {}) {
     this.spec = spec;
@@ -45,6 +55,15 @@ export class FieldRun {
     let t = 0;
     for (const b of spec.beats || []) { const d = b.t || 900; this.beats.push({ ...b, t0: t, t1: t + d }); t += d; }
     this.duration = t;
+    // who moves on purpose in this play: route runners on offense, defenders sent somewhere by hand
+    this.group = { runners: new Set(), dmovers: new Set() };
+    for (const b of spec.beats || []) for (const [id, m] of Object.entries(b.m || {})) {
+      const job = typeof m === 'string' && (m === 'rush' || m === 'pursue' || m === 'spy' || m.startsWith('man:'));
+      if (job || (m && m.job)) continue;
+      const k = m && !Array.isArray(m) && typeof m === 'object' ? m.k : Array.isArray(m) && typeof m[1] === 'string' ? m[1] : null;
+      if (isDF(id)) this.group.dmovers.add(id);
+      else if (!OL5.includes(id) && id !== 'qb' && k !== 'walk' && k !== 'block') this.group.runners.add(id);
+    }
     this.reset();
   }
   at(p) {
@@ -63,6 +82,96 @@ export class FieldRun {
     this.holder = s.ball || 'c';
     this.ballAt = null;
     this.ball = this.ballPos();
+    // the camera starts a little wide and creeps in until the snap
+    this.ballVel = [0, 0]; this.snapAt = null; this.prevBall = this.ball.slice(); this.follow = undefined;
+    const w = this.camWant();
+    this.cam = { x: w.x, y: w.y, w: w.w * CAM.START, h: w.h * CAM.START };
+  }
+  seeIds(see) {
+    const ids = [];
+    for (const g of see || []) {
+      if (g === 'o' || g === 'd') { for (const id of Object.keys(this.actors)) if (isDF(id) === (g === 'd')) ids.push(id); }
+      else if (g === 'box') { for (const [id, p] of Object.entries(this.spec.cast || {})) { const v = this.at(p); if (isDF(id) && Math.abs(v[0]) <= 12 && v[1] <= 8) ids.push(id); } }
+      else if (this.group[g]) ids.push(...this.group[g]);
+      else ids.push(g);
+    }
+    return ids;
+  }
+  // who the camera must keep in the picture right now: the circled players, and the play's groups (a play with
+  // `cam.ends` needs its groups only before the snap and at the whistle: a formation or a lineup question goes close
+  // on the action in between and pulls back to the whole picture for the answer)
+  framed() {
+    const cam = this.spec.cam || {};
+    const groups = !cam.ends || !this.live || this.next >= this.beats.length;
+    return [...(cam.watch || []), ...(groups ? this.seeIds(cam.see) : [])];
+  }
+  // the box the camera wants right now, as a center and a size in yards
+  camWant() {
+    const b = this.ball;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const box = (cx, cy, l, d, r, u) => { x0 = Math.min(x0, cx - l); x1 = Math.max(x1, cx + r); y0 = Math.min(y0, cy - d); y1 = Math.max(y1, cy + u); };
+    if (!this.live) {
+      const [w, d, u] = CAM.PRE;   // the heart of the formation: both lines, the backs, the linebackers
+      box(b[0], b[1], w, d, w, u);
+    } else if (this.subjects().length) {
+      // the question is about someone away from the ball (a receiver's route, a corner, a safety): follow him, close,
+      // and let the ball fly in to him
+      const [w, d, u] = CAM.TIGHT;
+      for (const a of this.subjects()) {
+        box(a.pos[0], a.pos[1], w - 1.5, d - 0.5, w - 1.5, u - 1);
+        const v = a.vel || [0, 0]; box(a.pos[0] + v[0] * 0.45, a.pos[1] + v[1] * 0.45, 3, 2.5, 3, 3);
+        // the last stretch of his path, so the shape of the route shows
+        const tr = a.move && a.move.trail;
+        if (tr) { let left = CAM.TRAIL, p = a.pos; for (let i = tr.pts.length - 1; i >= 0 && left > 0; i--) { const q = tr.pts[i]; left -= len(sub(p, q)); p = q; box(q[0], q[1], 1, 1, 1, 1); } }
+      }
+      const f = this.flight;
+      if (f && f.kind !== 'snap') { const r = this.actors[f.to]; if (r && len(sub(b, r.pos)) < 12) box(b[0], b[1], 1.5, 1.5, 1.5, 1.5); }
+    } else {
+      const [w, d, u] = CAM.TIGHT;   // the action: tight on the ball, a little more room where it's going
+      box(b[0], b[1], w, d, w, u);
+      const v = this.ballVel, lx = b[0] + v[0] * 0.45, ly = b[1] + v[1] * 0.45;
+      box(lx, ly, 4, 3, 4, 4);
+      if (b[1] < 0 && !this.flight) box(b[0], 2.5, 1, 0, 1, 0);   // the ball behind the line: keep the line and the rush in
+      // a pass in the air, or about to go: its receiver
+      if (this.flight && this.flight.kind !== 'snap') { const r = this.actors[this.flight.to]; if (r) box(r.pos[0], r.pos[1], 2.5, 2.5, 2.5, 2.5); }
+      const nb = this.beats[this.next];
+      if (nb && nb.p && nb.p[2] !== 'snap' && nb.p[2] !== 'handoff' && nb.t0 - this.time < 650) { const r = this.actors[nb.p[1]]; if (r) box(r.pos[0], r.pos[1], 2.5, 2.5, 2.5, 2.5); }
+    }
+    const P = CAM.PAD;
+    for (const id of this.framed()) { const a = this.actors[id]; if (a) box(a.pos[0], a.pos[1], P, P, P, P); }
+    // at the whistle, pull back to the whole path of every circled player (the full route for the answer)
+    if (this.live && this.next >= this.beats.length) {
+      const ids = (this.spec.cam && this.spec.cam.watch) || [];
+      for (const tr of this.trails) if (tr.id && ids.includes(tr.id)) for (const q of tr.pts) box(q[0], q[1], 1, 1, 1, 1);
+    }
+    // nothing to film past the sidelines
+    x0 = Math.max(x0, -FIELD.HALF_W - 2); x1 = Math.min(x1, FIELD.HALF_W + 2);
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: Math.max(CAM.MIN[0], x1 - x0), h: Math.max(CAM.MIN[1], y1 - y0) };
+  }
+  // the circled players more than 13 yards from the ball (a receiver split wide, a corner, a deep safety), once the
+  // ball is live: the camera follows them instead. Decided once at the snap (all of them that far from the ball, or
+  // the ball is the story), and kept until one of them has the ball.
+  subjects() {
+    if (!this.live) return [];
+    if (this.follow === undefined) {
+      const ids = (this.spec.cam && this.spec.cam.watch) || [], b = this.ball;
+      const far = ids.filter((id) => this.actors[id] && len(sub(this.actors[id].pos, b)) > CAM.AWAY);
+      this.follow = ids.length && far.length === ids.length ? far : null;
+    }
+    if (this.follow && this.follow.includes(this.holder)) this.follow = null;
+    return this.follow ? this.follow.map((id) => this.actors[id]) : [];
+  }
+  moveCam(dt) {
+    const want = this.camWant(), c = this.cam;
+    const sinceSnap = this.snapAt == null ? -1 : (this.time - this.snapAt) / 1000;
+    // creep in before the snap, punch in on it, then follow
+    const pan = this.snapAt == null ? 1.6 : sinceSnap < 0.8 ? 5.5 : 4;
+    const zoom = this.snapAt == null ? 1.6 : sinceSnap < 0.8 ? 5 : 3.2;
+    const kp = 1 - Math.exp(-dt * pan), kz = 1 - Math.exp(-dt * zoom);
+    c.x += (want.x - c.x) * kp; c.y += (want.y - c.y) * kp;
+    // zooming out to fit something new goes a little faster than settling back in
+    c.w += (want.w - c.w) * (want.w > c.w ? Math.min(1, kz * 1.6) : kz);
+    c.h += (want.h - c.h) * (want.h > c.h ? Math.min(1, kz * 1.6) : kz);
   }
   setJob(a, job) {
     if (Array.isArray(job)) { a.mode = 'zone'; a.home = this.at(job); }
@@ -83,7 +192,9 @@ export class FieldRun {
     if (a.mode === 'man') {
       const m = this.actors[a.of]; if (!m) return null;
       if (this.holder === a.of) return add(m.pos, mul(unit(sub(a.pos, m.pos)), 1));
-      return add(m.pos, mul(unit(sub(this.qbPos(), m.pos)), 1.1));
+      // on his inside hip, a step over the top (so from behind the offense you see both of them)
+      const side = Math.sign(this.qbPos()[0] - m.pos[0]) || 1, v = m.vel || [0, 0];
+      return [m.pos[0] + side * 1.05 + v[0] * 0.2, m.pos[1] + 0.35 + v[1] * 0.2];
     }
     if (a.mode === 'zone') {
       // a ball carrier past the line: leave the zone and go make the tackle
@@ -108,6 +219,7 @@ export class FieldRun {
     return null;
   }
   begin(b) {
+    if ((b.snap || b.live) && !this.live) this.snapAt = b.t0;
     if (b.snap) { this.live = true; if (this.holder === 'c') b = { ...b, p: b.p || ['c', 'qb', 'snap'], pw: b.pw || [0, 0.35] }; }
     if (b.live) this.live = true;
     if (b.snap && this.spec.trailAuto) { // show the drops: every defender with a job leaves a faint trail
@@ -197,6 +309,18 @@ export class FieldRun {
       a.pos = len(step) > cap ? add(a.pos, mul(unit(d), cap)) : add(a.pos, step);
       a.pos = [Math.max(-26, Math.min(26, a.pos[0])), Math.max(FIELD.Y0 + 0.5, Math.min(FIELD.Y1 - 0.5, a.pos[1]))];
       if (a.autoTrail) { const last = a.autoTrail.pts[a.autoTrail.pts.length - 1]; if (len(sub(a.pos, last)) > 0.3) a.autoTrail.pts.push(a.pos.slice()); }
+    }
+    // the ball's speed (smoothed) tells the camera where to lead
+    if (dt > 0) {
+      const pb = this.prevBall || this.ball, kv = 1 - Math.exp(-dt * 6);
+      const v = [(this.ball[0] - pb[0]) / dt, (this.ball[1] - pb[1]) / dt];
+      this.ballVel = [this.ballVel[0] + (v[0] - this.ballVel[0]) * kv, this.ballVel[1] + (v[1] - this.ballVel[1]) * kv];
+      this.prevBall = this.ball.slice();
+      for (const a of Object.values(this.actors)) {
+        const p = a.prev || a.pos, w = [(a.pos[0] - p[0]) / dt, (a.pos[1] - p[1]) / dt], u = a.vel || [0, 0];
+        a.vel = [u[0] + (w[0] - u[0]) * kv, u[1] + (w[1] - u[1]) * kv]; a.prev = a.pos.slice();
+      }
+      this.moveCam(dt);
     }
   }
   get done() { return this.time >= this.duration; }

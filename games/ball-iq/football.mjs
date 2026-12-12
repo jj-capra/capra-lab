@@ -93,7 +93,7 @@ export const TRACKS = {
           ['w3', 'Slot receiver', 'A receiver who lines up between the line and the outside receiver, just off the line of scrimmage.', GUN],
           ['te', 'Tight end', 'Lines up next to a tackle on the line; blocks like a lineman and catches passes like a receiver.', ACE],
           ['c', 'Center', 'The middle of the offensive line; he snaps the ball to the quarterback, then blocks.', ACE],
-        ].map(([id, name, def, form]) => ({ id: 'pos-' + id, name, def, q: 'Who is circled?', watch: [id],
+        ].map(([id, name, def, form]) => ({ id: 'pos-' + id, name, def, q: 'Who is circled?', watch: [id], see: ['o'], wide: 'ends',
           play: quick({ ...form, ...(form === GUN ? NICK : D43) }, undefined, { hide: 'o' }) })),
       },
       {
@@ -136,7 +136,7 @@ export const TRACKS = {
           { id: 'pistol', name: 'Pistol', def: 'The quarterback about 4 yards behind the center with the running back lined up right behind him.', play: quick({ ...PISTOL, ...NICK }) },
           { id: 'empty', name: 'Empty backfield', def: 'Nobody in the backfield but the quarterback: five receivers spread out.', not: ['Shotgun', 'Trips'], play: quick({ ...EMPTY, ...DIME }) },
           { id: 'trips', name: 'Trips', def: 'Three receivers lined up on the same side of the field.', not: ['Shotgun', 'Empty backfield'], play: pass({ cast: { ...TRIPS, ...NICK, nb: [8.5, 5.5] }, dm: { ...RUSH4, ...COV.c3, nb: [10, 6.5], cb1: [-18, 17], cb2: [18, 17] }, routes: { w3: [[20, 4], [20.3, 3]] }, to: 'w3' }) },
-        ].map((t) => ({ q: 'What formation is the offense in?', watch: [], ...t })),
+        ].map((t) => ({ q: 'What formation is the offense in?', watch: [], see: ['o'], wide: 'ends', ...t })),
       },
       {
         name: 'Pass Plays', blurb: 'Play-action, screen, bootleg',
@@ -148,7 +148,7 @@ export const TRACKS = {
           { id: 'verts', name: 'Four verticals', def: 'Four receivers run straight up the field at once to stretch the deep coverage.', play: pass({ cast: { ...GUN, ...NICK }, dm: { ...RUSH4, ...COV.c3 }, routes: { w1: [[-20, 19]], w3: [[-11, 3], [-9, 19]], te: [[5.6, 3], [7.5, 18]], w2: [[18.5, 19]] }, to: 'w3' }) },
           { id: 'flood', name: 'Flood', def: 'Three receivers at three depths on the same side, short, middle and deep, to overload a zone.', play: pass({ cast: { ...GUN, ...NICK }, dm: { ...RUSH4, ...COV.c3 }, routes: { w2: [[18.5, 18]], te: [[5.6, 6], [15, 11]], rb: [[6, -3.5], [13, 1.5]] }, to: 'te' }) },
           { id: 'smash', name: 'Smash', def: 'The outside receiver runs a short hitch and the inside receiver runs a corner route over him, putting the cornerback in a bind.', play: pass({ cast: { ...GUN, ...NICK }, dm: { ...RUSH4, ...COV.c2 }, routes: { w2: [[18.5, 5], [18.2, 4]], te: [[5.8, 8], [15, 16]] }, to: 'te' }) },
-        ].map((t) => ({ q: 'What pass play is this?', watch: [], ...t })),
+        ].map((t) => ({ q: 'What pass play is this?', watch: [], see: ['runners'], ...t })),
       },
       {
         name: 'Reads', blurb: 'Zone read, RPO, hot route',
@@ -163,7 +163,7 @@ export const TRACKS = {
           { id: 'hot', name: 'Hot route', def: 'When the defense blitzes more rushers than you can block, a receiver cuts his route short and the quarterback throws it right away.', q: 'How did the offense beat the blitz?', watch: ['w3'],
             play: pass({ cast: { ...GUN, ...NICK }, dm: { ...RUSH4, cb1: 'man:w1', cb2: 'man:w2', ss: 'man:te', fs: [0, 16] }, routes: { w3: [[-11, 1.5], [-6.5, 5]], w1: [[-20, 12]], w2: [[18.5, 12]] }, snapM: { mlb: { to: [0.9, -3.5], k: 'blitz', w: [0.1, 1.1] }, nb: { to: [-4.5, -4.4], k: 'blitz', w: [0.1, 1.2] } }, snapB: { call: { mlb: 'BLITZ', nb: 'BLITZ' } }, at: 1150, to: 'w3', after: [{ t: 700, m: { w3: { to: [-4, 12], k: 'carry' } }, call: { w3: 'HOT' } }] }),
             read: { q: 'Two defenders blitz and there aren’t enough blockers. What should the quarterback do?', opts: ['Throw hot to the quick route', 'Hold it for the deep route', 'Hand it off', 'Pump fake'], stop: 2, why: 'A free rusher means no time. The hot route is open right now, where the blitzers left.' } },
-          { id: 'checkdown', name: 'Check-down', def: 'When the receivers down the field are covered, throw a short, safe pass to the back underneath.', q: 'Where did the quarterback go with it?', watch: ['rb'],
+          { id: 'checkdown', name: 'Check-down', def: 'When the receivers down the field are covered, throw a short, safe pass to the back underneath.', q: 'Where did the quarterback go with it?', watch: ['rb'], see: ['runners'],
             play: pass({ cast: { ...GUN, ...NICK }, dm: { ...RUSH4, ...COV.c1, wlb: [-3, 7] }, routes: { w1: [[-20, 16]], w2: [[18.5, 16]], w3: [[-11, 12], [-4, 15]], te: [[5.6, 14]], rb: [[6, -3], [7, 1]] }, to: 'rb', at: 2200, after: [{ t: 800, m: { rb: { to: [9, 6], k: 'carry' } } }] }),
             read: { q: 'Every receiver down the field is covered. What should the quarterback do?', opts: ['Check it down to the back', 'Force it into coverage', 'Throw it up for grabs', 'Run backward to buy time'], stop: 3, why: 'A sure five yards beats an interception. The back underneath is open.' } },
           { id: 'option', name: 'Speed option', def: 'The quarterback runs at the edge with the back trailing him, and pitches the ball if the end man comes at him.', q: 'What did the offense run?', watch: ['qb', 'rb'],
@@ -188,9 +188,9 @@ export const TRACKS = {
             play: pass({ cast: { ...GUN, ...NICK }, dm: { de1: 'rush', dt1: 'rush', dt2: 'rush', ...COV.c3 }, routes: { w2: [[18.5, 14]], w1: [[-20, 14]] }, snapM: { de2: { to: [0.9, -6.4], via: [[6.4, -3]], k: 'blitz', w: [0.1, 1.9] } }, after: [{ t: 400, call: { de2: 'SACK!' } }] }) },
           { id: 'int', name: 'Interception', def: 'A defender catches a pass meant for the offense, and his team gets the ball.', q: 'What did the circled cornerback do?', watch: ['cb2'],
             play: pass({ cast: { ...GUN, ...NICK }, dm: { ...RUSH4, ...COV.c3, cb2: [17, 6] }, routes: { w2: [[18.5, 8.5], [24.5, 8.5]] }, snapM: { cb2: { to: [21.5, 9.5], w: [0.6, 1.9] } }, to: 'cb2', after: [{ t: 1000, m: { cb2: { to: [12, -6], k: 'carry' } }, call: { cb2: 'PICKED!' } }] }) },
-          { id: 'mancov', name: 'Man coverage', def: 'Each defender in coverage follows one receiver wherever he goes.', q: 'What coverage is the defense playing?', watch: [],
+          { id: 'mancov', name: 'Man coverage', def: 'Each defender in coverage follows one receiver wherever he goes.', q: 'What coverage is the defense playing?', watch: [], see: ['d', 'runners'],
             play: pass({ cast: { ...GUN, ...NICK }, dm: { ...RUSH4, ...COV.c1 }, trailAuto: true, routes: { w1: [[-20, 6], [-11, 10]], w3: [[-11, 6], [-18, 9]], te: [[5.6, 4], [0, 8]], w2: [[18.5, 12]] }, at: 2600 }) },
-          { id: 'zonecov', name: 'Zone coverage', def: 'Each defender in coverage guards an area of the field and plays whoever comes into it.', q: 'What coverage is the defense playing?', watch: [],
+          { id: 'zonecov', name: 'Zone coverage', def: 'Each defender in coverage guards an area of the field and plays whoever comes into it.', q: 'What coverage is the defense playing?', watch: [], see: ['d', 'runners'],
             play: pass({ cast: { ...GUN, ...NICK }, dm: { ...RUSH4, ...COV.c3 }, trailAuto: true, routes: { w1: [[-20, 6], [-11, 10]], w3: [[-11, 6], [-18, 9]], te: [[5.6, 4], [0, 8]], w2: [[18.5, 12]] }, at: 2600 }) },
         ],
       },
@@ -205,7 +205,7 @@ export const TRACKS = {
           ['cb1', 'Cornerback', 'Covers the wide receivers out near the sideline.'],
           ['fs', 'Free safety', 'The deepest defender, the last line of defense: reads the quarterback and helps deep.'],
           ['ss', 'Strong safety', 'Lines up closer to the line, usually on the tight end’s side; helps against the run and in coverage.'],
-        ].map(([id, name, def]) => ({ id: 'dpos-' + id, name, def, q: 'Who is circled?', watch: [id],
+        ].map(([id, name, def]) => ({ id: 'dpos-' + id, name, def, q: 'Who is circled?', watch: [id], see: ['d'], wide: 'ends',
           play: quick({ ...ACE, ...D43 }, { ...RUSH4, cb1: 'man:w1', cb2: 'man:w2', wlb: [-6, 6], mlb: [0, 8], slb: [6, 6], fs: [0, 16], ss: [7, 10] }, { hide: 'd' }) })),
       },
       {
@@ -217,7 +217,7 @@ export const TRACKS = {
           { id: 'nickel', name: 'Nickel defense', def: 'Five defensive backs: a fifth one, the nickelback, replaces a linebacker to cover a third receiver.', play: front({ ...GUN, ...NICK }) },
           { id: 'dime', name: 'Dime defense', def: 'Six defensive backs, for passing downs against four or five receivers.', play: front({ ...EMPTY, ...DIME }) },
           { id: 'goal', name: 'Goal line defense', def: 'Extra linemen and linebackers packed in tight to stop a short run near the goal line.', play: front({ ...OL, qb: 'qb', fb: 'ifb', rb: 'irb', te: 'te', t2: 'lte', w1: [-9, -0.9], ...GOAL }, { goal: 3 }) },
-        ].map((t) => ({ q: 'What defense is lined up?', watch: [], ...t })),
+        ].map((t) => ({ q: 'What defense is lined up?', watch: [], see: ['box'], ...t })),
       },
       {
         name: 'Coverages', blurb: 'Cover 1, 2, 3, 4, Tampa 2',
@@ -229,7 +229,7 @@ export const TRACKS = {
           ['c3', 'Cover 3', 'Three deep defenders, two corners and a safety, each take a third of the deep field; four play underneath.'],
           ['c4', 'Cover 4', 'Four deep defenders each take a quarter of the deep field. Also called quarters.'],
           ['t2', 'Tampa 2', 'Cover 2 with the middle linebacker running deep down the middle of the field.'],
-        ].map(([id, name, def]) => ({ id: 'cov-' + id, name, def, q: 'What coverage is this?', watch: [],
+        ].map(([id, name, def]) => ({ id: 'cov-' + id, name, def, q: 'What coverage is this?', watch: [], see: ['d', 'runners'],
           play: pass({ cast: { ...GUN, ...NICK }, dm: { ...RUSH4, ...COV[id] }, trailAuto: true, routes: { w1: [[-20, 16]], w3: [[-11, 3], [-9, 15]], te: [[5.6, 3], [6.5, 14]], w2: [[18.5, 16]], rb: [[6, -3], [9, 1]] }, at: 2700,
             snapM: id === 'c0' ? { mlb: { to: [0.9, -5], k: 'blitz', w: [0.1, 1.3] }, wlb: { to: [-2.7, -5.4], k: 'blitz', w: [0.1, 1.4] } } : {} }) })),
       },
@@ -250,9 +250,9 @@ export const TRACKS = {
         name: 'Pressure', blurb: 'Corner blitz, zone blitz, stunt, spy',
         intro: 'Pressure is how a defense gets to the quarterback before he’s ready.',
         terms: [
-          { id: 'cblitz', name: 'Corner blitz', def: 'A cornerback leaves his receiver and rushes the quarterback from the outside.', q: 'Who blitzed?', watch: [],
+          { id: 'cblitz', name: 'Corner blitz', def: 'A cornerback leaves his receiver and rushes the quarterback from the outside.', q: 'Who blitzed?', watch: [], see: ['dmovers'],
             play: pass({ cast: { ...GUN, ...NICK }, dm: { ...RUSH4, nb: 'man:w3', ss: 'man:te', cb2: 'man:w2', fs: 'man:w1', wlb: [-3, 8], mlb: [3, 8] }, routes: { w1: [[-20, 10]], w2: [[18.5, 10]] }, snapM: { cb1: { to: [-1.2, -6.2], via: [[-9, -0.8]], k: 'blitz', w: [0.05, 1.6] } }, snapB: { call: { cb1: 'CORNER BLITZ' } }, at: 1800 }) },
-          { id: 'sblitz', name: 'Safety blitz', def: 'A safety comes down from deep and rushes the quarterback.', q: 'Who blitzed?', watch: [],
+          { id: 'sblitz', name: 'Safety blitz', def: 'A safety comes down from deep and rushes the quarterback.', q: 'Who blitzed?', watch: [], see: ['dmovers'],
             play: pass({ cast: { ...GUN, ...NICK }, dm: { ...RUSH4, ...COV.c1, mlb: 'man:te', ss: 'hold' }, routes: { w1: [[-20, 10]], w2: [[18.5, 10]] }, snapM: { ss: { to: [1.2, -6.2], via: [[4.6, 0]], k: 'blitz', w: [0, 1.6] } }, snapB: { call: { ss: 'SAFETY BLITZ' } }, at: 1800 }) },
           { id: 'zblitz', name: 'Zone blitz', def: 'Linebackers blitz while a defensive lineman drops back into coverage to take their place. Also called a fire zone.', q: 'What pressure did the defense bring?', watch: ['de2', 'mlb', 'wlb'],
             play: pass({ cast: { ...GUN, ...NICK }, dm: { de1: 'rush', dt1: 'rush', dt2: 'rush', ...COV.c3, mlb: 'hold', wlb: 'hold' }, routes: { w1: [[-20, 10]], w2: [[18.5, 10]], te: [[5.6, 6]] }, snapM: { mlb: { to: [0.9, -5.2], k: 'blitz', w: [0.08, 1.3] }, wlb: { to: [-2.7, -5.6], k: 'blitz', w: [0.08, 1.4] }, de2: { to: [8, 5.5], w: [0.1, 1] } }, snapB: { call: { de2: 'DROPS', mlb: 'BLITZ' } }, at: 1700, to: 'w2' }) },
@@ -270,7 +270,7 @@ export const TRACKS = {
             play: pass({ cast: { ...GUN, ...NICK, cb2: [18.5, 0.4] }, dm: { ...RUSH4, ...COV.c1, cb2: 'hold' }, routes: { w2: [[18.8, 0], [19.4, 12]] }, snapM: { cb2: { to: [18.9, 1.2], w: [0.05, 0.5], then: 'man:w2' } }, snapB: { call: { cb2: 'JAM' } }, at: 2000 }) },
           { id: 'off', name: 'Off coverage', def: 'Line up 7 or 8 yards off the receiver, giving him a cushion so he can’t get behind you.', q: 'How did the circled cornerback play?', watch: ['cb2'],
             play: pass({ cast: { ...GUN, ...NICK, cb2: [18.5, 7.5] }, dm: { ...RUSH4, ...COV.c3, cb2: [18.5, 9] }, routes: { w2: [[18.5, 4.5], [18.2, 3.5]] }, to: 'w2', after: [{ t: 500, m: { cb2: { to: [18.4, 4.6] } } }] }) },
-          { id: 'bracket', name: 'Bracket', def: 'Two defenders cover one receiver: one underneath him and one over the top.', q: 'How did the defense cover the circled receiver?', watch: ['w2'],
+          { id: 'bracket', name: 'Bracket', def: 'Two defenders cover one receiver: one underneath him and one over the top.', q: 'How did the defense cover the circled receiver?', watch: ['w2'], see: ['dmovers'],
             play: pass({ cast: { ...GUN, ...NICK }, dm: { ...RUSH4, cb1: 'man:w1', nb: 'man:w3', mlb: 'man:te', wlb: 'man:rb', fs: [0, 16], cb2: 'hold', ss: 'hold' }, routes: { w2: [[18.5, 12], [14, 15]] }, snapM: { cb2: { to: [16.6, 9], w: [0.1, 1.6] }, ss: { to: [15.5, 17.5], w: [0.1, 1.7] } }, snapB: { call: { cb2: 'UNDER', ss: 'OVER' } }, at: 2200, to: 'w1' }) },
           { id: 'robber', name: 'Robber', def: 'A safety comes down from deep into the middle to jump crossing routes and steal the pass.', q: 'What did the circled safety do?', watch: ['fs'],
             play: pass({ cast: { ...GUN, ...NICK }, dm: { ...RUSH4, cb1: 'man:w1', nb: 'man:w3', cb2: 'man:w2', ss: [6, 16], fs: 'hold' }, routes: { te: [[5.6, 10], [-3, 10]] }, snapM: { fs: { to: [-1, 9.6], w: [0.1, 1.5] } }, snapB: { call: { fs: 'ROBBER' } }, to: 'fs', after: [{ t: 900, m: { fs: { to: [-6, 1], k: 'carry' } } }] }) },
@@ -281,3 +281,9 @@ export const TRACKS = {
     ],
   },
 };
+
+// The action camera (Dec 11 2026) keeps whoever the question is about in the picture: the circled players, plus `see`
+// for a question about a whole group (the formation, the front, the coverage shell, the routes). `wide: 'ends'` wants
+// the group only before the snap and at the whistle (a lineup question: close on the action in between). See
+// field.mjs, CAM.
+for (const tr of Object.values(TRACKS)) for (const lv of tr.levels) for (const t of lv.terms) t.play.cam = { watch: t.watch || [], see: t.see || [], ends: t.wide === 'ends' };

@@ -44,7 +44,10 @@ own files are at the end.
   court as tall as the screen, everything else in a column beside it; after an answer only the right pick (and yours)
   stays so the why fits.
 - `test/ball-iq.test.mjs`: every term complete, names unique, every play runs both ways (mirrored) and stays on the
-  picture, reads stop inside their plays, the automatic defense behaves, the lab rules.
+  picture, reads stop inside their plays, the automatic defense behaves, the lab rules; football's camera, filmed
+  through the 3D board's own framing (three.js math, no screen) in the upright and sideways boards, keeps the circled
+  players (and the ball, unless it's following them) in the picture and their whole paths at the question, is well
+  over 1.6x closer than the old fixed camera, and pushes in on the snap.
 - Built by `scripts/build.mjs` (`buildBallIQ`) into `public/ball-iq/`.
 
 ## Adding a term
@@ -87,6 +90,25 @@ it in Chalk Talk (the Playbook opens any term). Plays are mirrored at random, so
   (Cover 0–4, Tampa 2), Gaps & the Edge, Pressure, Coverage Technique. Builders: `pass({ cast, dm, routes, to, at,
   snapM, after })` and `run({ cast, dm, path, blocks, hand, ... })`; casts from `IF`, `GUN`, `ACE`, `PISTOL`, `EMPTY`,
   `TRIPS` and `D43`, `NICK`, `D34`, `DIME`, `GOAL`; coverages in `COV`. Every play is 11 on 11 (the test counts).
+- **The action camera** (Dec 11 2026, JC: "It's impossible to tell what is going on in football. It needs to zoom in
+  on snap. I want way closer action camera shot."). Football is filmed, not shown whole. `field.mjs` works out the
+  camera's frame (`run.cam`, a box in yards) on every tick and eases toward it, so a play films the same every time:
+  the heart of the formation before the snap (`CAM.PRE`), a hard push in on the snap, then tight on the ball
+  (`CAM.TIGHT`), leading where it's going, turning to the receiver just before a throw. When every circled player is
+  more than 13 yards from the ball at the snap (`CAM.AWAY`: a receiver's route, a corner, a deep safety), it follows
+  them instead, with the last 10 yards of the route in the frame, and the ball flies in to them. At the whistle it
+  pulls back to every circled player's whole path, so the full route is on screen for the answer. A play's `cam` (set
+  for every term at the end of `football.mjs`) is `{ watch, see, ends }`: the circled players are always in the
+  frame; `see` adds a group a question needs (`'o'`, `'d'`, `'box'` the defenders lined up within 12 yards and 8 deep,
+  `'runners'` the route runners, `'dmovers'` defenders sent by hand); `ends` (a term's `wide: 'ends'`) wants the
+  group only before the snap and at the whistle, so a lineup question goes close on the action in between and pulls
+  back for the answer. Formations, positions, fronts and coverages are the wide ones. Man coverage sits on the
+  receiver's inside hip, a step over the top, so from behind the offense both show.
+- Filming it: the 3D board's football camera (`frameCam` in `board3d.js`) aims at `run.cam` every frame from behind
+  the offense, tilted down 36° close up to 62° wide, never closer than 12 yards across or 7 deep (`CAM3D`);
+  basketball keeps its per-play framing (`frame`, `extentOf`). The flat board (`?flat`, no WebGL) follows the same
+  frame from straight above (`makeFieldView(box, run)`, never closer than 15 yards, kept on the drawn field). The
+  football board is 5:4 upright.
 - Progress: football keeps its own (`ball-iq.football.<handle>`, Chalk Talks seen as `f<track><level>`); basketball
   kept the keys it shipped with. The perfect-level shard's ref is `f<track><level>` for football. The results text says
   the sport: `🏈 Ball IQ · Football · Offense 3: Routes`.

@@ -10,8 +10,22 @@ const TURF = '#3F8F3B', TURF2 = '#37833A', OUT = '#2C5E2C';
 const DISPLAY = 'Bangers, Impact, "Arial Narrow Bold", sans-serif';
 export const FVIEW = [55.4, FIELD.Y1 - FIELD.Y0];
 
-// The offense at the bottom attacking up; 1 yard of sideline each side.
-export function makeFieldView(box) {
+// The flat board (no WebGL, or ?flat) follows the same action camera as the 3D one (Dec 11 2026, JC: "It needs to zoom
+// in on snap. I want way closer action camera shot."), seen from straight above: the frame the play's camera wants
+// (run.cam in field.mjs) fills the board, never closer than 15 yards across, kept on the drawn field where it can be.
+export const FLAT_CLOSEST = 15;
+export function makeFieldView(box, run) {
+  const c = run && run.cam;
+  if (c) {
+    let w = Math.max(c.w, FLAT_CLOSEST), h = c.h;
+    if (w / h > box.w / box.h) h = (w * box.h) / box.w; else w = (h * box.w) / box.h;   // the board's shape
+    const s = box.w / w, hw = w / 2, hh = h / 2;
+    const cx = hw < 27.7 ? Math.max(-27.7 + hw, Math.min(27.7 - hw, c.x)) : 0;
+    const cy = hh < (FIELD.Y1 - FIELD.Y0) / 2 ? Math.max(FIELD.Y0 + hh, Math.min(FIELD.Y1 - hh, c.y)) : (FIELD.Y0 + FIELD.Y1) / 2;
+    const ox = box.x + box.w / 2 - cx * s, oy = box.y + box.h / 2 + cy * s;
+    return { s, P: (x, y) => [ox + x * s, oy - y * s], M: [s, 0, 0, -s, ox, oy], full: false, rect: { x: box.x, y: box.y, w: box.w, h: box.h } };
+  }
+  // the whole field: the offense at the bottom attacking up, 1 yard of sideline each side
   const [fw, fh] = FVIEW;
   const s = Math.min(box.w / fw, box.h / fh);
   const ox = box.x + (box.w - fw * s) / 2, oy = box.y + (box.h - fh * s) / 2;
@@ -69,7 +83,7 @@ export function drawField(ctx, v, goal = null) {
 // opts.layer (3D, Dec 2026): 'floor' the marks and the watch ring on the field's picture, 'top' the tags and calls
 // over the 3D players (see drawPlay in draw.js)
 export function drawFieldPlay(ctx, v, run, opts = {}) {
-  const s = v.s, now = opts.now || 0, r = Math.max(7, s * 1.12), hide = run.spec.hide, layer = opts.layer;
+  const s = v.s, now = opts.now || 0, r = Math.max(7, Math.min(15, s * 1.12)), hide = run.spec.hide, layer = opts.layer;
   if (layer !== 'top') for (const tr of run.trails) if (tr.pkind !== 'handoff') drawTrail(ctx, v, tr, run);
   if (layer === 'floor') {
     for (const id of opts.watch || []) { const a = run.actors[id]; if (a && a.pos) { const [x, y] = v.P(a.pos[0], a.pos[1]); watchRing(ctx, x, y, s * 1.15, now); } }
@@ -108,7 +122,7 @@ export function drawFieldPlay(ctx, v, run, opts = {}) {
   }
   // the ball: a football, bigger in the air on a throw, pointed where it's going
   const b = run.ball, f = run.flight, h = f ? f.h || 0 : 0;
-  const [bx, by] = v.P(b[0], b[1]), rx = Math.max(4.5, s * 0.62) * (1 + h * 0.9), ry = rx * 0.6;
+  const [bx, by] = v.P(b[0], b[1]), rx = Math.max(4.5, Math.min(9, s * 0.62)) * (1 + h * 0.9), ry = rx * 0.6;
   let ang = -Math.PI / 4;
   if (f) { const a = v.P(f.from[0], f.from[1]); ang = Math.atan2(by - a[1], bx - a[0]); }
   if (h > 0.05) { ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(bx + h * s * 1.2, by + h * s * 1.8, rx * 0.8, ry * 0.7, ang, 0, Math.PI * 2); ctx.fill(); }

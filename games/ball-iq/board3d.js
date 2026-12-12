@@ -427,6 +427,8 @@ const FRAME = {
     return box(xs, [-ys[0], -ys[1]], [0, 2.7]);
   } },
 };
+// football's action camera: its tilt from tight to wide (degrees), and the fewest yards across and deep it films
+export const CAM3D = { LOW: 36, HIGH: 62, CLOSEST: 12, DEEP: 7 };
 const WHOLE = { half: [-25, 25, -2, 35], full: [-25, 25, -1.5, 88.5], field: [-FIELD.HALF_W, FIELD.HALF_W, FIELD.Y0, FIELD.Y1] };
 function box(xs, zs, ys) { const o = []; for (const x of xs) for (const z of zs) for (const y of ys) o.push([x, y, z]); return o; }
 // a range a..b kept inside lo..hi and at least min long
@@ -464,11 +466,30 @@ export class Stage {
     const e0 = ext && ext.every(Number.isFinite) ? ext : WHOLE[kind], key = kind + '|' + Wd + '|' + Ht + '|' + e0.map((n) => n.toFixed(1)).join(',');
     if (key === this.frameKey) return;
     this.frameKey = key;
-    const F = FRAME[kind], cam = this.cam, u = world.u;
+    const F = FRAME[kind];
+    this.aim(Wd, Ht, world, F.el, F.az, F.fit(e0));
+  }
+
+  // Football's action camera (Dec 11 2026, JC: "It's impossible to tell what is going on in football. It needs to zoom
+  // in on snap. I want way closer action camera shot."). Every frame it films the box the play's camera wants right
+  // then (run.cam in field.mjs: the formation before the snap, a hard push in on it, then the ball or the circled
+  // player), from behind the offense: low and close when the action is tight, higher as the frame widens for a
+  // lineup or a coverage shell, never closer than CAM3D.CLOSEST yards across.
+  frameCam(Wd, Ht, world, c) {
+    const key = 'cam|' + Wd + '|' + Ht + '|' + [c.x, c.y, c.w, c.h].map((n) => n.toFixed(2)).join(',');
+    if (key === this.frameKey) return;
+    this.frameKey = key;
+    const w = Math.max(c.w, CAM3D.CLOSEST), h = Math.max(c.h, CAM3D.DEEP), S = Math.max(w, h * 1.25);
+    const k = Math.max(0, Math.min(1, (S - CAM3D.CLOSEST) / 30)), el = CAM3D.LOW + (CAM3D.HIGH - CAM3D.LOW) * k;
+    this.aim(Wd, Ht, world, el, 0, box([c.x - w / 2, c.x + w / 2], [-(c.y - h / 2), -(c.y + h / 2)], [0, 2.7]));
+  }
+
+  aim(Wd, Ht, world, elDeg, azDeg, fit) {
+    const cam = this.cam, u = world.u;
     cam.aspect = Wd / Ht; cam.fov = Wd / Ht < 1.2 ? 34 : 30; cam.near = 2 * u; cam.far = 3000 * u;
-    const el = F.el * Math.PI / 180, az = F.az * Math.PI / 180;
+    const el = elDeg * Math.PI / 180, az = azDeg * Math.PI / 180;
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-    const pts = F.fit(e0).map((p) => new THREE.Vector3(...p)), tgt = new THREE.Vector3();
+    const pts = fit.map((p) => new THREE.Vector3(...p)), tgt = new THREE.Vector3();
     for (const p of pts) tgt.add(p); tgt.multiplyScalar(1 / pts.length); tgt.y = 0;
     this.tgt = tgt;
     const v = new THREE.Vector3(), mx = 0.035, my = 0.045;
@@ -512,7 +533,7 @@ export class Stage {
     const sport = kind === 'field' ? 'f' : 'b', world = this.world(sport), u = world.u;
     if (this.size[0] !== Wd || this.size[1] !== Ht) { this.size = [Wd, Ht]; this.R.setSize(Wd, Ht, false); }
     world.setFloor(kind, run);
-    this.frame(kind, Wd, Ht, world, ext);
+    if (kind === 'field' && run.cam) this.frameCam(Wd, Ht, world, run.cam); else this.frame(kind, Wd, Ht, world, ext);
     world.ink.uniforms.uRes.value.set(Wd * this.pr, Ht * this.pr); world.ink.uniforms.uW.value = 1.5 * this.pr;
     // the coach's marks
     const mc = world.markCtx;

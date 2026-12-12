@@ -29,7 +29,7 @@ const SPORTS = {
     view: (box, run) => makeView(box, run.full), bg: (ctx, v) => drawCourt(ctx, v), draw: drawPlay, boxClass: (t) => (t.play.court === 'full' ? 'full' : '') },
   f: { key: 'f', name: 'Football', emoji: '🏈', art: FOOTBALL_SVG, tracks: GRIDIRON, Run: FieldRun, prog: 'ball-iq.football', seen: 'f', ref: 'f',
     tag: 'Watch the snap. Call the route, the run, the front or the coverage in 5 seconds, starting with the basics.',
-    view: (box) => makeFieldView(box), bg: (ctx, v, run) => drawField(ctx, v, run.spec.goal), draw: drawFieldPlay, boxClass: () => 'field' },
+    view: (box, run) => makeFieldView(box, run), bg: (ctx, v, run) => drawField(ctx, v, run.spec.goal), draw: drawFieldPlay, boxClass: () => 'field' },
 };
 for (const sp of Object.values(SPORTS)) for (const tr of Object.values(sp.tracks)) for (const lv of tr.levels) for (const t of lv.terms) t.sport = sp.key;
 let sport = SPORTS[prefs.sport] || SPORTS.b;
