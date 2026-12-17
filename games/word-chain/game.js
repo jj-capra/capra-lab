@@ -121,7 +121,7 @@ async function startDaily() {
     if (r && !r.error && !r.first && Number.isFinite(r.at) && Number.isFinite(r.now)) { game.t0 = Date.now() - (r.now - r.at); game.started = true; }
     openPlay();
     game.running = true;
-    say(`Back in! What goes with <b>${esc(UP(chain.words[game.idx - 1]))}</b>?`);
+    say(`Back in! <b>${esc(UP(chain.words[game.idx - 1]))}</b> + ?`);
     saveGame();
     tick();
     return;
@@ -231,11 +231,14 @@ function fit() {
   const box = $('chain');
   const W = box.clientWidth, H = box.clientHeight - 8;
   const L = Math.max(...game.chain.words.map((w) => norm(w).length));
-  const byH = H / (WORDS + (WORDS - 1) * 0.16);
+  const byH = H / (WORDS + (WORDS - 1) * 0.16 + 0.2);   // the rows, their gaps, the chain links' overhang
   const byW = W / (0.62 + 0.22 + L + 0.1 * (L - 1));
   box.style.setProperty('--t', `${Math.max(16, Math.min(byH, byW, 74)).toFixed(1)}px`);
 }
 addEventListener('resize', () => { if (!document.querySelector('[data-screen="play"]').hidden) fit(); });
+// and whenever the chain's box changes size for any reason (fonts arriving, the phone's screen settling)
+if (window.ResizeObserver) new ResizeObserver(() => { if (game && !document.querySelector('[data-screen="play"]').hidden) fit(); }).observe($('chain'));
+if (document.fonts) document.fonts.ready.then(() => { if (game) fit(); });
 
 /* the clock: the time so far plus a second a miss */
 const elapsed = () => (game.done ? game.raw : game.t0 ? Date.now() - game.t0 : 0);
@@ -284,8 +287,8 @@ function miss(guess) {
   setTimeout(() => { row.classList.remove('bad'); paintRows(); }, guess ? 300 : 0);
   const pen = $('pen');
   pen.classList.remove('pop'); void pen.offsetWidth; pen.classList.add('pop');
-  const letter = game.shown[i] > before ? `Here’s a letter: <b>${esc(word.slice(0, game.shown[i]))}</b>` : 'It’s all spelled out. Type it in!';
-  say(`${guess ? `<b class="r">Not ${esc(guess)}!</b> ` : '💡 '}${letter} <b class="r">+1s</b>`);
+  const letter = game.shown[i] > before ? `<b>${esc(word.slice(0, game.shown[i]))}…</b>` : 'all spelled out';
+  say(`${guess ? `<b class="r">Not ${esc(guess)}!</b>` : '💡'} ${letter} <b class="r">+1s</b>`);
   if (!guess) paintRows();
   paintClock();
   saveGame();
@@ -301,7 +304,7 @@ function solve() {
   row.classList.add('flip');
   setTimeout(() => row.classList.remove('flip'), 500);
   if (game.idx >= WORDS) { finish(); return; }
-  say(`<b class="g">${esc(prev)} + ${esc(word)}</b> ✓ &nbsp;Next: what goes with <b>${esc(word)}</b>?`);
+  say(`<b class="g">${esc(prev)} + ${esc(word)} ✓</b>`);
   saveGame();
 }
 function finish() {

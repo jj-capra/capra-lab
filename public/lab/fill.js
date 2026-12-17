@@ -4,7 +4,8 @@
    Since iOS 26, a web app opened from the home screen can get a page one status bar shorter than
    the screen: 100%, 100dvh and the page's own height all stop at the screen's height minus the
    status bar (62pt on a Pro Max), while the page is still drawn from the very top, so a black strip
-   shows under every game (WebKit bug 301994). When that happens this marks <html class="lab-fill">
+   shows under every game (WebKit bug 301994). It's spotted by the page being shorter than the screen
+   while just as wide (Dec 17 2026: no longer by matching the status bar's inset, which JC's phone doesn't). When that happens this marks <html class="lab-fill">
    and sets two variables on it:
 
      --lab-h    the screen's real height (use it for anything that should reach the bottom:
@@ -23,21 +24,17 @@
   const css = 'html.lab-fill{height:var(--lab-h)!important;min-height:var(--lab-h)!important}'
     + 'html.lab-fill body{min-height:var(--lab-h)!important}';
 
-  function insetTop() {
-    const probe = document.createElement('div');
-    probe.style.cssText = 'position:fixed;left:0;top:0;width:1px;visibility:hidden;pointer-events:none;height:env(safe-area-inset-top,0px)';
-    root.appendChild(probe);
-    const h = probe.getBoundingClientRect().height;
-    probe.remove();
-    return h;
-  }
+  /* The app has the whole screen (its page is as wide as the screen) but the page stops short of the
+     bottom. Until Dec 17 2026 this also needed the shortfall to equal the status bar's inset, and on
+     JC's iPhone it doesn't (the page came up 62pt short with a top inset about 10pt bigger), so the
+     fix never switched on there and his games kept the strip: now any shortfall of 12 to 160pt counts. */
   function fit() {
     if (navigator.standalone !== true) return;           // only iOS home-screen apps
-    const sw = screen.width, sh = screen.height, page = root.clientHeight;   // clientHeight ignores the keyboard
-    const landscape = root.clientWidth > page;
-    const full = landscape ? Math.min(sw, sh) : Math.max(sw, sh);
-    const short = Math.round(full - page), top = Math.round(insetTop());
-    if (top > 0 && short > 0 && Math.abs(short - top) <= 4) {
+    const sw = screen.width, sh = screen.height, page = root.clientHeight, wide = root.clientWidth;   // clientHeight ignores the keyboard
+    const landscape = wide > page;
+    const full = landscape ? Math.min(sw, sh) : Math.max(sw, sh), across = landscape ? Math.max(sw, sh) : Math.min(sw, sh);
+    const short = Math.round(full - page);
+    if (Math.abs(wide - across) <= 2 && short >= 12 && short <= 160) {
       root.style.setProperty('--lab-h', full + 'px');
       root.style.setProperty('--lab-gap', short + 'px');
       root.classList.add('lab-fill');

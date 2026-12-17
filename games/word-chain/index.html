@@ -160,7 +160,8 @@
   .row.cur .tile.at { box-shadow: 0 0 0 3px var(--coral), 2px 3px 0 var(--shadow); }
   .row.cur.bad .tile { background: var(--wrong); color: var(--ink); }
   .row.hide .tile { color: transparent; }
-  .say { grid-area: say; min-height: 30px; margin: 4px 0 6px; text-align: center; font-size: 15px; font-weight: 800; line-height: 1.3; color: rgba(255, 248, 236, 0.85); }
+  /* one line, always the same height, so the chain above never has to move for it */
+  .say { grid-area: say; height: 32px; margin: 4px 0 6px; display: flex; align-items: center; justify-content: center; gap: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 800; line-height: 32px; color: rgba(255, 248, 236, 0.85); }
   .say b { font-family: var(--display); font-weight: 400; font-size: 22px; letter-spacing: 0.04em; }
   .say .g { color: var(--right); }
   .say .r { color: var(--wrong); }
@@ -206,7 +207,7 @@
   .sheet-card ol { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 8px; font-size: 15px; font-weight: 600; line-height: 1.4; }
   .sheet-card .btn { width: 100%; }
 
-  @media (max-height: 640px) and (orientation: portrait) { .time { font-size: 32px; } .keys { --kh: 40px; gap: 5px; } .say { min-height: 24px; margin: 2px 0 4px; } }
+  @media (max-height: 640px) and (orientation: portrait) { .time { font-size: 32px; } .keys { --kh: 40px; gap: 5px; } .say { height: 26px; line-height: 26px; margin: 2px 0 4px; } }
   /* Sideways (JC, Nov 15 2026: "All games need to maximize viewport in landscape mode"): the menu and the
      results in two columns; a chain as tall as the screen on the left with the clock and the keys beside it. */
   @media (orientation: landscape) and (min-width: 600px) {
