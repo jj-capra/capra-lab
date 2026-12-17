@@ -10,7 +10,8 @@ import { ROUNDS } from '../../games/three-clue-crew/rounds.js';
 import { dailySet, dayNumber as tccDay } from '../../games/three-clue-crew/logic.mjs';
 import { puzzle, dailySeed, dayNumber as spinDay, solvePoints } from '../../games/puzzled-spin/logic.mjs';
 import { makeCourse, newRun, step, botInput, feet, H, logInput, daySeed as sledSeed } from '../../games/tough-sleddin/logic.mjs';
-import { fmtPoints } from '../../public/lab/daily-boards.mjs';
+import { fmtPoints, isLow, ruleOf, showsMs } from '../../public/lab/daily-boards.mjs';
+import { dailyChain, dayNumber as chainDay } from '../../games/word-chain/logic.mjs';
 
 let passed = 0;
 async function test(name, fn) {
@@ -294,6 +295,38 @@ await test('Tough Sleddin’s Today’s run: world by world, ridden again on the
   assert.equal(trophyKind(box.trophies[0]), 'sled');
   assert.equal(trophyName(box.trophies[0]), 'Tough Sleddin #1 · Today’s run · Nov 22');
   assert.equal((await g.wallet.wallet('jj-capra')).diamonds, 1);
+});
+
+await test('Word Chain: today’s chain, the fastest time wins (the page’s clock, kept honest), a second a miss', async () => {
+  const g = setup('2026-12-17T20:00:00Z'), board = 'word-chain';
+  assert.ok(isLow(board) && !showsMs(board));
+  assert.equal(fmtPoints(board, 413), '41.3s'); assert.equal(fmtPoints(board, 652), '1:05.2');
+  assert.match(ruleOf(board, 1), /fastest time wins/);
+  const words = dailyChain(chainDay('2026-12-17')).words.slice(1);
+  assert.equal(chainDay('2026-12-17'), 1);
+  await assert.rejects(g.call('finish', { ...JJ, board, answers: { words, misses: [], ms: 40000 } }), /Start today/);
+  // JJ: 39 s on his clock (the server saw 40), three misses: 42.0s
+  await g.call('start', { ...JJ, board }); g.tick(40000);
+  let r = await g.call('finish', { ...JJ, board, answers: { words, misses: [0, 1, 0, 0, 2, 0, 0], ms: 39000 } });
+  assert.equal(r.points, 420); assert.equal(r.ms, 39000);
+  assert.equal(r.list[0].name, 'JJ-Capra');
+  // Roman says 10 s, but the server saw 30: he gets no more than 3 s off it (27.0s), and that wins
+  await g.call('start', { ...RO, board }); g.tick(30000);
+  r = await g.call('finish', { ...RO, board, answers: { words: words.map((w) => w.toUpperCase()), misses: [0, 0, 0, 0, 0, 0, 0], ms: 10000 } });
+  assert.equal(r.points, 270);
+  assert.deepEqual(r.list.map((e) => e.name), ['Roman', 'JJ-Capra'], 'the fastest first');
+  // the wrong words, or a time nobody could type, are refused
+  await g.call('start', { ...MIA, board }); g.tick(1500);
+  await assert.rejects(g.call('finish', { ...MIA, board, answers: { words: ['Nope', ...words.slice(1)], misses: [], ms: 1400 } }), /today’s chain/);
+  await assert.rejects(g.call('finish', { ...MIA, board, answers: { words, misses: [], ms: 1400 } }), /too quick/);
+  // midnight: the fastest takes the trophy (a gold chain) and a diamond
+  g.tick(13 * 3600e3);
+  await g.get('today');
+  const box = await g.wallet.trophyCase('roman');
+  assert.equal(trophyKind(box.trophies[0]), 'chain');
+  assert.equal(trophyName(box.trophies[0]), 'Word Chain #1 · Today’s chain · Dec 17');
+  assert.equal((await g.wallet.wallet('roman')).diamonds, 1);
+  assert.equal((await g.wallet.wallet('jj-capra')).diamonds, 0);
 });
 
 console.log(`\nDaily boards: ${passed} tests passed`);

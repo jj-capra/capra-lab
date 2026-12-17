@@ -19,6 +19,7 @@ export const RUNS = [
   { game: 'three-clue-crew', name: 'Three Clue Crew', what: 'Today’s 10', go: '#dailyBtn' },
   { game: 'puzzled-spin', name: 'Puzzled Spin', what: 'Today’s Spin', go: '#dailyBtn' },
   { game: 'no-cap', name: 'No Cap', what: 'Today’s ten', go: '#dailyBtn' },
+  { game: 'word-chain', name: 'Word Chain', what: 'Today’s chain', go: '#dailyBtn' },
   { game: 'goat-getaway', name: 'Goat Getaway', what: 'Today’s pen', go: '#openBtn', first: '#tabToday[aria-selected="false"]', emoji: '🐐' },
   { game: 'screensaver', name: 'Screensaver', what: 'Today’s run', go: '#dailyBtn', emoji: '📺' },
   { game: 'par-tee-time', name: 'Par-Tee Time', what: 'Daily 3', go: '#goDaily' },

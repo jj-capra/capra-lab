@@ -158,6 +158,15 @@ async function buildThreeClueCrew() {
   console.log('built public/three-clue-crew/');
 }
 
+/* Word Chain: a page, the chains and the rules, no server of its own: the daily posts to the daily boards (Dec 17 2026) */
+async function buildWordChain() {
+  const game = path.join(ROOT, 'games', 'word-chain'), out = path.join(ROOT, 'public', 'word-chain');
+  await fs.rm(out, { recursive: true, force: true });
+  await fs.mkdir(out, { recursive: true });
+  for (const f of ['index.html', 'game.js', 'logic.mjs', 'chains.mjs']) await fs.copyFile(path.join(game, f), path.join(out, f));
+  console.log('built public/word-chain/');
+}
+
 /* Puzzled Spin: a page and the puzzle maker, no server (Nov 12 2026) */
 async function buildPuzzledSpin() {
   const game = path.join(ROOT, 'games', 'puzzled-spin'), out = path.join(ROOT, 'public', 'puzzled-spin');
@@ -289,3 +298,4 @@ await buildHeistAdrenaline();
 await buildBallIQ();
 await buildSketchy();
 await buildYouToast();
+await buildWordChain();

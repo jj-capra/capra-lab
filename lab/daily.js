@@ -7,11 +7,13 @@
  *
  * Par-Tee Time's Daily 3 posts hole by hole (POST /api/daily/golf, below).
  * Games with a server (Mind Heist, No Cap) call begin() when an official daily run starts and post()
- * when it ends. Games without one (Three Clue Crew, Puzzled Spin) go through the routes, and this file
+ * when it ends. Games without one (Three Clue Crew, Puzzled Spin, Word Chain) go through the routes, and this file
  * checks their answers against the same daily puzzles the page dealt:
  *   POST /api/daily/start  { name, code, board }           begin today's run (the clock starts the first time)
  *   POST /api/daily/finish { name, code, board, answers }  Three Clue Crew: the ten picks in order;
  *                                                           Puzzled Spin: [{ q, left, pts } | null] for the five
+ *                                                           Word Chain: { words, misses, ms }: the seven words
+ *                                                           typed, the misses on each and the page's own clock
  *   POST /api/daily/golf   { name, code, board: 'par-tee-time', scores, open }
  *                                                           Par-Tee Time's Daily 3, hole by hole: the strokes so
  *                                                           far (kept once heard, never changed) and the hole that
@@ -43,6 +45,7 @@ import { ROUNDS } from '../games/three-clue-crew/rounds.js';
 import { dailySet, dayNumber as tccDay, PER_GAME } from '../games/three-clue-crew/logic.mjs';
 import { puzzle, check, dailySeed, dayNumber as spinDay, solvePoints, PER_RUN } from '../games/puzzled-spin/logic.mjs';
 import { replay as sledReplay, cleanLog, daySeed as sledSeed, sledNo, WORLDS as SLED_WORLDS } from '../games/tough-sleddin/logic.mjs';
+import { dailyChain, dayNumber as chainDay, same as sameWord, norm as normWord, LINKS as CHAIN_LINKS, MISS_MS as CHAIN_MISS_MS } from '../games/word-chain/logic.mjs';
 
 export const STORE = 'capra-lab-daily';
 const SHOW = 20, OPEN_KEEP = 400;
@@ -244,19 +247,37 @@ export function createDaily({ store, wallet = null, verify = null, clock = () =>
     if (used * 1000 > elapsed + 20000) throw fail(400, 'Those times don’t add up.');
     return { points: total, detail: { solved, of: PER_RUN, marks } };
   }
+  /* Word Chain (Dec 17 2026): the seven words must be today's chain. The time is the page's own clock (so the
+     network doesn't cost anyone tenths), kept honest by this one: never more than the server saw, never more
+     than CHAIN_SLACK under it, and never quicker than a person can type. A miss adds a second. */
+  const CHAIN_SLACK = 3000, CHAIN_KEY_MS = 120;
+  function scoreChain(board, date, answers, elapsed) {
+    const chain = dailyChain(chainDay(date)), want = chain.words.slice(1);
+    const a = answers && typeof answers === 'object' ? answers : {};
+    if (!Array.isArray(a.words) || a.words.length !== CHAIN_LINKS || !want.every((w, i) => sameWord(w, a.words[i]))) throw fail(400, 'That isn’t today’s chain, all seven words.');
+    const misses = Array.from({ length: CHAIN_LINKS }, (_, i) => Math.max(0, Math.min(60, Math.round(Number(Array.isArray(a.misses) ? a.misses[i] : 0) || 0))));
+    const said = Math.round(Number(a.ms));
+    let ms = Number.isFinite(said) ? Math.min(elapsed, Math.max(said, elapsed - CHAIN_SLACK)) : elapsed;
+    const letters = want.reduce((n, w) => n + normWord(w).length, 0);
+    if (ms < letters * CHAIN_KEY_MS) throw fail(400, 'That time is too quick to be real.');
+    ms = Math.max(0, Math.round(ms));
+    const miss = misses.reduce((x, y) => x + y, 0), total = ms + miss * CHAIN_MISS_MS;
+    return { points: Math.round(total / 100), ms, detail: { misses, total } };
+  }
   async function finish(board, me, answers) {
     check1(board);
     const game = BOARDS[board].game;
     if (game === 'par-tee-time') throw fail(400, 'The Daily 3 posts hole by hole (golf).');
-    if (game !== 'three-clue-crew' && game !== 'puzzled-spin') throw fail(400, 'That game posts its own daily runs.');
+    if (game !== 'three-clue-crew' && game !== 'puzzled-spin' && game !== 'word-chain') throw fail(400, 'That game posts its own daily runs.');
     const date = today(), d = await read(board, date);
     const run = d && d.runs && d.runs[me.handle];
     if (!run) throw fail(409, 'Start today’s run first.', 'not_started');
     if (d.entries && d.entries[me.handle]) return { ...(await view(board, date, me)), already: true };
     const elapsed = clock() - run.at;
-    const s = game === 'three-clue-crew' ? scoreClues(board, date, answers) : scoreSpin(board, date, answers, elapsed);
-    const out = await post(board, me, s.points, elapsed, s.detail, date);
-    return { ...out, points: s.points, ms: elapsed };
+    const s = game === 'three-clue-crew' ? scoreClues(board, date, answers) : game === 'word-chain' ? scoreChain(board, date, answers, elapsed) : scoreSpin(board, date, answers, elapsed);
+    const ms = s.ms != null ? s.ms : elapsed;
+    const out = await post(board, me, s.points, ms, s.detail, date);
+    return { ...out, points: s.points, ms };
   }
 
   /* ---------- Par-Tee Time's Daily 3, hole by hole ---------- */

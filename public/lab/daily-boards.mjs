@@ -29,6 +29,9 @@ export const BOARDS = {
   'no-cap:adult': { game: 'no-cap', title: 'No Cap', variant: 'Young Adults', emoji: '🧢', unit: 'pts' },
   // Tough Sleddin's Today's run: the day's three courses, the same for everyone; the longest total wins (feet)
   'tough-sleddin': { game: 'tough-sleddin', title: 'Tough Sleddin', variant: 'Today’s run', emoji: '🛷', unit: 'ft' },
+  // Word Chain's daily (Dec 17 2026, JC: "Fastest time wins"): today's chain, the same for everyone; points are
+  // the time in tenths of a second (the clock plus a second a miss), fewest wins
+  'word-chain': { game: 'word-chain', title: 'Word Chain', variant: 'Today’s chain', emoji: '🔗', unit: 'time', low: true },
 };
 export const boardName = (id) => { const b = BOARDS[id]; return b ? `${b.title} · ${b.variant}` : id; };
 
@@ -50,8 +53,18 @@ export function fmtPoints(id, n) {
   if (u === 'right') return `${n}/10`;
   if (u === 'topar') return toPar(Number(n) || 0);
   if (u === 'ft') return Number(n || 0).toLocaleString('en-US') + ' ft';
+  if (u === 'time') return fmtTenths(n);
   return Number(n || 0).toLocaleString('en-US');
 }
+// A time kept in tenths of a second: 41.3s, or 1:05.2 past a minute.
+export function fmtTenths(n) {
+  const t = Math.max(0, Math.round(Number(n) || 0));
+  if (t < 600) return `${(t / 10).toFixed(1)}s`;
+  const m = Math.floor(t / 600), s = (t % 600) / 10;
+  return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`;
+}
+// Whether a board's rows show how long the run took beside the points (a timed board's points are the time).
+export const showsMs = (id) => (BOARDS[id] || {}).unit !== 'time';
 export function fmtMs(ms) {
   const s = Math.max(0, Math.round((ms || 0) / 1000));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
@@ -59,7 +72,8 @@ export function fmtMs(ms) {
 }
 // The board's rule, in a line.
 export function ruleOf(id, winMin) {
-  const how = isLow(id) ? 'Fewest strokes wins (net: your golf handicap’s share comes off), shown to par; a tie goes to the faster round. Your first round of the day counts.'
+  const how = (BOARDS[id] || {}).unit === 'time' ? 'The fastest time wins: your clock plus a second for every miss. Your first chain of the day counts, and its clock runs from your first start, even if you leave.'
+    : isLow(id) ? 'Fewest strokes wins (net: your golf handicap’s share comes off), shown to par; a tie goes to the faster round. Your first round of the day counts.'
     : (BOARDS[id] || {}).unit === 'ft' ? 'The longest run wins: all three worlds added up, on today’s courses (the same for everyone). Your first run of the day counts; leave a world part way and it goes down as 0 ft.'
     : 'Most points wins; a tie goes to the faster run. Your first run of the day counts.';
   return `${how} At midnight the #1 takes a trophy for their trophy room and a 💎${winMin > 1 ? ` (when ${winMin} or more played)` : ''}.`;

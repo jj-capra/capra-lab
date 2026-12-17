@@ -10,11 +10,12 @@
    Games without a server time and post their runs through window.CapraDaily:
      await CapraDaily.start(board)            today's official run starts (the first call starts the clock)
      await CapraDaily.finish(board, answers)  → the board, with { points, ms }; null for a guest
+                                              (Word Chain: answers is { words, misses, ms })
      await CapraDaily.golf(scores, open)      Par-Tee Time's Daily 3: the strokes so far, hole by hole
      await CapraDaily.sled({ world, inputs, open })  Tough Sleddin's Today's run, world by world: a world's
                                               arrows (the server rides it again), and the world opening
    Games with a server post their own (lab/daily.js begin/post). */
-import { BOARDS, fmtPoints, fmtMs, WIN_MIN, ruleOf } from './daily-boards.mjs';
+import { BOARDS, fmtPoints, fmtMs, WIN_MIN, ruleOf, showsMs } from './daily-boards.mjs';
 import './runs.js';   /* the Daily Runs: every board card ends with what's next (<lab-runs-next>) */
 
 const me = () => { try { const p = JSON.parse(localStorage.getItem('capra-lab.profile') || 'null'); return p && p.name && p.code ? p : null; } catch { return null; } };
@@ -90,9 +91,9 @@ class LabDailyBoard extends HTMLElement {
     const id = this.getAttribute('board'), b = BOARDS[id];
     if (!this.shadowRoot || !b) return;
     const handle = (me() || {}).handle;
-    const rows = v && v.list.length ? `<ol>${v.list.map((e) => `<li class="${e.handle === handle ? 'me' : ''}"><span class="r">${MEDAL[e.rank - 1] || e.rank}</span><span class="n">${esc(e.name)}</span><span class="p">${esc(fmtPoints(id, e.points))}</span><span class="t">${fmtMs(e.ms)}</span></li>`).join('')}</ol>`
+    const rows = v && v.list.length ? `<ol>${v.list.map((e) => `<li class="${e.handle === handle ? 'me' : ''}"><span class="r">${MEDAL[e.rank - 1] || e.rank}</span><span class="n">${esc(e.name)}</span><span class="p">${esc(fmtPoints(id, e.points))}</span>${showsMs(id) ? `<span class="t">${fmtMs(e.ms)}</span>` : ''}</li>`).join('')}</ol>`
       : `<p class="empty">${v ? 'Nobody on it yet today. Be the first!' : 'Loading today’s board…'}</p>`;
-    const mine = v && v.me && v.me.rank && !v.list.some((e) => e.handle === handle) ? `<p class="mine">You: #${v.me.rank} of ${v.of} · ${esc(fmtPoints(id, v.me.points))} · ${fmtMs(v.me.ms)}</p>` : '';
+    const mine = v && v.me && v.me.rank && !v.list.some((e) => e.handle === handle) ? `<p class="mine">You: #${v.me.rank} of ${v.of} · ${esc(fmtPoints(id, v.me.points))}${showsMs(id) ? ` · ${fmtMs(v.me.ms)}` : ''}</p>` : '';
     const y = v && v.yesterday ? `<p class="y">${v.yesterday.pending ? 'Yesterday’s leader' : 'Yesterday’s winner'}: 🏆 ${esc(v.yesterday.name)} (${esc(fmtPoints(id, v.yesterday.points))})</p>` : '';
     this.shadowRoot.innerHTML = `<style>${CSS}</style><div class="c" role="region" aria-label="Today's board">
       <div class="top"><h3>🏆 TODAY’S BOARD</h3><span class="sub">${esc(b.emoji)} ${esc(b.variant)}</span></div>
@@ -104,7 +105,7 @@ class LabDailyBoard extends HTMLElement {
 if (!customElements.get('lab-daily-board')) customElements.define('lab-daily-board', LabDailyBoard);
 
 // <lab-daily-today>: every board's leader right now, for the hub (dark panel). Each row opens its game.
-const GAME_URL = { 'three-clue-crew': '/three-clue-crew/', 'puzzled-spin': '/puzzled-spin/', 'mind-heist': '/mind-heist/', 'no-cap': '/no-cap/', 'par-tee-time': '/par-tee-time/', 'tough-sleddin': '/tough-sleddin/' };
+const GAME_URL = { 'three-clue-crew': '/three-clue-crew/', 'puzzled-spin': '/puzzled-spin/', 'mind-heist': '/mind-heist/', 'no-cap': '/no-cap/', 'par-tee-time': '/par-tee-time/', 'tough-sleddin': '/tough-sleddin/', 'word-chain': '/word-chain/' };
 const TODAY_CSS = `
   :host { display: block; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: #FFF8EC; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

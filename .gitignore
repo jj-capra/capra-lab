@@ -20,6 +20,7 @@ public/tough-sleddin/
 public/heist-adrenaline/
 public/ball-iq/
 public/sketchy/
+public/word-chain/
 netlify/functions/mind-heist.mjs
 games/mind-heist/src/server/decks.gen.json
 games/classified/server/content.gen.mjs
