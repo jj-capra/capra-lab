@@ -897,6 +897,17 @@ function surfMu(h, b) {
   }
   return SURF[h.surface];
 }
+/* Black holes (JC, Dec 16 2026: "Spaghettify vacuum is too powerful"). A well pulls at WELL.K of its own G and
+   max, and the pull fades to nothing between 55% and 100% of its reach (WELL.REACH for a 0.6e6 well, growing with
+   the square root of G), so shots still bend round it but a ball that stops out on the open moon stays put instead
+   of creeping in. Was the full G / d² everywhere, felt across most of the hole. */
+const WELL = { K: 0.4, REACH: 110 };
+function wellPull(w, d) {
+  const r = WELL.REACH * Math.sqrt(w.G / 0.6e6), r0 = r * 0.55;
+  if (d >= r) return 0;
+  const a = Math.min(w.G / (d * d), w.max) * WELL.K;
+  return d <= r0 ? a : a * ((r - d) / (r - r0)) ** 2;
+}
 function integrate(b, S) {
   const h = S.h, mu = surfMu(h, b);
   let forced = false;
@@ -909,9 +920,10 @@ function integrate(b, S) {
   for (const w of h.wells) {
     const dx = w.x - b.x, dy = w.y - b.y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2);
     if (d < w.core) { b.out = 'void'; b.awake = false; ev(S, 'void', b, 0); return; }
-    const a = Math.min(w.G / d2, w.max);
+    const a = wellPull(w, d);
+    if (!a) continue;
     b.vx += dx / d * a * DT; b.vy += dy / d * a * DT;
-    if (d < 170) forced = true;
+    if (a > DECEL * mu * (1 - 0.32 * b.top)) forced = true;   // only where the pull can still move a ball that has stopped
   }
   let sp = vlen(b.vx, b.vy);
   if (sp > 1 && b.side) { const k = b.side * CURVE * Math.min(1, sp / 160) * DT / sp, vx = b.vx; b.vx += -b.vy * k; b.vy += vx * k; }

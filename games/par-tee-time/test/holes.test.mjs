@@ -9,8 +9,8 @@ const a = src.indexOf('PAR-TEE TIME Â· engine'), b = src.indexOf('PAR-TEE TIME Â
 assert.ok(a > 0 && b > a, 'the engine and renderer banners are still in the page');
 const code = src.slice(src.lastIndexOf("'use strict';", a), src.lastIndexOf("'use strict';", b));
 // eslint-disable-next-line no-new-func
-const E = new Function(code + '\nreturn { COURSE_SETS, HOLE_DEFS, TUNE, compileHole, buildNav, inPoly, vlen, R };')();
-const { COURSE_SETS, HOLE_DEFS, TUNE, compileHole, buildNav, inPoly, vlen, R } = E;
+const E = new Function(code + '\nreturn { COURSE_SETS, HOLE_DEFS, TUNE, compileHole, buildNav, inPoly, vlen, R, WELL, wellPull, newBall, makeWorld, stepWorld };')();
+const { COURSE_SETS, HOLE_DEFS, TUNE, compileHole, buildNav, inPoly, vlen, R, WELL, wellPull, newBall, makeWorld, stepWorld } = E;
 
 let passed = 0;
 function test(name, fn) {
@@ -66,6 +66,36 @@ test('tees and cups sit on open green, and every tee has a path to its cup', () 
     }
     assert.ok(buildNav(h).at(h.tee.x, h.tee.y) < 9000, d.id + ' tee can reach the cup');
   }
+});
+
+test('black holes still bend a shot close by, but a ball that stops out on the moon stays put (JC, Dec 16: the vacuum was too strong)', () => {
+  let tried = 0;
+  for (const d of HOLE_DEFS) {
+    if (!d.wells || !d.wells.length) continue;
+    const h = compileHole(d), bare = compileHole(Object.assign({}, d, { wells: [] }));
+    for (const w of h.wells) {
+      const reach = WELL.REACH * Math.sqrt(w.G / 0.6e6);
+      assert.ok(wellPull(w, w.core + 20) > 100, d.id + ' pulls hard right by the hole');
+      assert.equal(wellPull(w, reach), 0, d.id + ' pulls nothing at its reach');
+      assert.ok(wellPull(w, 100) < Math.min(w.G / 1e4, w.max) * 0.5, d.id + ' pulls well under half what it used to 100 out');
+      // a ball dropped at rest 100 out (on the green, 100 from every hole) never moves
+      for (let k = 0; k < 24; k++) {
+        const a = k * Math.PI / 12, x = w.x + Math.cos(a) * 100, y = w.y + Math.sin(a) * 100;
+        if (!inPoly(x, y, h.fairway) || h.solids.some(s => inPoly(x, y, s.poly))) continue;
+        if (h.wells.some(o => vlen(x - o.x, y - o.y) < 100 - 1e-6)) continue;
+        const roll = (hh) => {   // where it ends up, beside where it ends up with no black holes (a bumper may nudge it)
+          const b = newBall({ id: 'p0', kind: 'p', x, y, awake: true }), S = makeWorld(hh, [b], 0);
+          S.quiet = true;
+          for (let i = 0; i < 360 && b.awake; i++) stepWorld(S);
+          return b;
+        };
+        const b = roll(h), c = roll(bare);
+        assert.ok(!b.out && vlen(b.x - c.x, b.y - c.y) < 0.5, `${d.id} a ball at rest 100 out stays put (pulled ${vlen(b.x - c.x, b.y - c.y).toFixed(1)})`);
+        tried++;
+      }
+    }
+  }
+  assert.ok(tried > 30, 'checked plenty of spots (' + tried + ')');
 });
 
 console.log(`\nPar-Tee Time holes: ${passed} tests passed`);
