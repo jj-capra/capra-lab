@@ -1,0 +1,710 @@
+[
+  {
+    "id": "countdown-4",
+    "blurb": "Family night: streamers for the boys, the AOL days, and animal pals",
+    "categories": [
+      {
+        "name": "Chat, Is This Real?",
+        "questions": [
+          {
+            "value": 100,
+            "q": "What is MrBeast's real first name?",
+            "options": [
+              "Jimmy",
+              "Johnny",
+              "Jake",
+              "Jordan"
+            ],
+            "answer": 0,
+            "fact": "Jimmy Donaldson also sells his own chocolate bars under the brand Feastables.",
+            "src": "bakingbusiness.com and Tubefilter (Jan 2022): YouTuber Jimmy Donaldson launched Feastables chocolate bars."
+          },
+          {
+            "value": 200,
+            "q": "IShowSpeed's famous 'SIUUU' celebration copies which soccer star?",
+            "options": [
+              "Lionel Messi",
+              "Cristiano Ronaldo",
+              "Kylian Mbappe",
+              "Neymar"
+            ],
+            "answer": 1,
+            "fact": "Speed hit 50 million YouTube subscribers live on stream from Lagos, Nigeria, in January 2026.",
+            "src": "Vanguard (Jan 22 2026): crossed 50M live from the roadside in Lagos, around his 21st birthday; Africanews, Malay Mail same. SIUUU = Ronaldo's celebration."
+          },
+          {
+            "value": 300,
+            "q": "What does Kai Cenat call his monthlong streaming marathons that set Twitch records?",
+            "options": [
+              "Streamfest",
+              "Kaithon",
+              "Mafiathon",
+              "Mega Stream"
+            ],
+            "answer": 2,
+            "fact": "During Mafiathon 3 in 2025, he became the first Twitch streamer ever to pass 1 million subscribers.",
+            "src": "Guinness World Records 'Most subscribers on a Twitch channel': KaiCenat 1,095,265 on 30 Sep 2025, last day of Mafiathon 3, first channel to 1M."
+          },
+          {
+            "value": 400,
+            "q": "Duke Dennis, Agent 00 and Fanum were early members of which streaming crew?",
+            "options": [
+              "FaZe Clan",
+              "Sidemen",
+              "2HYPE",
+              "AMP"
+            ],
+            "answer": 3,
+            "fact": "AMP stands for Any Means Possible. Fanum also gave the internet the 'Fanum tax.'",
+            "src": "Wikipedia AMP (streamer collective), Nov 2026 copy: Any Means Possible; Duke Dennis, Agent00, Fanum all 2019 to present (Kai Cenat 2020). Fanum's May 2025 exit rumor (Distractify) did not stick."
+          }
+        ]
+      },
+      {
+        "name": "Dial-Up Days",
+        "questions": [
+          {
+            "value": 100,
+            "q": "In the AOL days, AIM stood for AOL Instant what?",
+            "options": [
+              "Mail",
+              "Messenger",
+              "Media",
+              "Mobile"
+            ],
+            "answer": 1,
+            "fact": "AIM launched in 1997, and its away messages were the status updates of their day.",
+            "src": "Smithsonian (2022): AIM launched May 1997; away messages section."
+          },
+          {
+            "value": 200,
+            "q": "Which free program, launched in 1999 by a teenager, let people swap songs online?",
+            "options": [
+              "Napster",
+              "LimeWire",
+              "Kazaa",
+              "iTunes"
+            ],
+            "answer": 0,
+            "fact": "Napster was the screen name its creator, Shawn Fanning, used in online chat rooms. It shut down in 2001.",
+            "src": "Mental Floss Napster facts: launched June 1 1999; 'Napster' was Fanning's screen name in hacker chat rooms. Wikipedia Shawn Fanning: free service shut down in 2001. Computer Hope: Fanning born Nov 22 1980 (18 at launch). LimeWire 2000, Kazaa 2001, iTunes 2001."
+          },
+          {
+            "value": 300,
+            "q": "On MySpace, who was automatically added as every new user's friend?",
+            "options": [
+              "Mark",
+              "Steve",
+              "Tom",
+              "Dave"
+            ],
+            "answer": 2,
+            "fact": "Tom Anderson helped start MySpace in 2003. New users could remove him, but he was there from day one.",
+            "src": "EBSCO Research Starters, Tom Anderson: cofounded Myspace in 2003; his account was added as a friend to every new account by default, and users could remove him."
+          },
+          {
+            "value": 400,
+            "q": "Which search engine let you ask a cartoon butler questions in plain English?",
+            "options": [
+              "AltaVista",
+              "Lycos",
+              "Excite",
+              "Ask Jeeves"
+            ],
+            "answer": 3,
+            "fact": "Ask Jeeves launched in 1997. In 2006 it retired the butler and became Ask.com.",
+            "src": "Mental Floss 'Why everyone stopped asking Jeeves': launched April 1997; butler gone in 2006 as Ask.com. BetaNews 2006-02-27: Jeeves retires as Ask.com rebrands."
+          }
+        ]
+      },
+      {
+        "name": "Animal Pals",
+        "questions": [
+          {
+            "value": 100,
+            "q": "What do bees make?",
+            "options": [
+              "Milk",
+              "Jam",
+              "Honey",
+              "Syrup"
+            ],
+            "answer": 2,
+            "fact": "A worker honeybee makes only about 1/12 of a teaspoon of honey in her whole life.",
+            "src": "Indiana DNR Kids, Honeybees: an average worker honeybee makes about 1/12th of a teaspoon of honey in her lifetime."
+          },
+          {
+            "value": 200,
+            "q": "What does a caterpillar turn into?",
+            "options": [
+              "A ladybug",
+              "A butterfly",
+              "A beetle",
+              "A grasshopper"
+            ],
+            "answer": 1,
+            "fact": "Inside a hard case called a chrysalis, the caterpillar's body changes into a butterfly.",
+            "src": "Textbook butterfly life cycle (egg, caterpillar, chrysalis, butterfly). No moth option, so butterfly is the only answer."
+          },
+          {
+            "value": 300,
+            "q": "What is a baby kangaroo called?",
+            "options": [
+              "A cub",
+              "A kit",
+              "A calf",
+              "A joey"
+            ],
+            "answer": 3,
+            "fact": "A newborn joey is about the size of a jelly bean and grows up in its mom's pouch.",
+            "src": "Arizona State Ask A Biologist, Kangaroo Joey: newborns are about the size of a jelly bean."
+          },
+          {
+            "value": 400,
+            "q": "What is a group of lions called?",
+            "options": [
+              "A pride",
+              "A pack",
+              "A herd",
+              "A flock"
+            ],
+            "answer": 0,
+            "fact": "In a pride, the lionesses do most of the hunting.",
+            "src": "Textbook (National Geographic, Smithsonian Zoo): lions live in prides; lionesses do most of the hunting."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "countdown-3",
+    "blurb": "Family night: speak fluent teen, the TRL years, and cartoon favorites",
+    "categories": [
+      {
+        "name": "Speak Fluent Teen",
+        "questions": [
+          {
+            "value": 100,
+            "q": "You forgot about today's test. A friend says 'you're cooked.' What do they mean?",
+            "options": [
+              "You're ready",
+              "You're in trouble",
+              "You're hungry",
+              "You're famous"
+            ],
+            "answer": 1,
+            "fact": "The dictionary says 'cooked' has meant 'done for' since the 1800s. Teens just made it famous again.",
+            "src": "merriam-webster.com/slang/cooked: 'having achieved a state of failure; being doomed'; 'done for, finished' since the middle of the 19th century."
+          },
+          {
+            "value": 200,
+            "q": "If you're 'glazing' your favorite player, what are you doing?",
+            "options": [
+              "Trash talking him",
+              "Copying his moves",
+              "Overpraising him",
+              "Guarding him"
+            ],
+            "answer": 2,
+            "fact": "The dictionary says it seems to come from the other glaze: a shiny coating, like the one on a donut.",
+            "src": "merriam-webster.com/slang/glaze: 'to shower them with excessive praise'; 'would seem to be a figurative extension' of applying a glossy finish; early 2020s."
+          },
+          {
+            "value": 300,
+            "q": "Striking a cool, effortless pose on purpose just to look awesome is called what?",
+            "options": [
+              "Mewing",
+              "Gatekeeping",
+              "Doomscrolling",
+              "Aura farming"
+            ],
+            "answer": 3,
+            "fact": "It blew up in 2025 with a video of a boy, age 11, dancing calmly at the tip of a racing boat in Indonesia.",
+            "src": "dictionary.com/e/slang/aura-farming: 'doing things with deliberate coolness, confidence, or mystique'; viral mid 2025 boat video. Khaleej Times, Gulf News, Outlook India: the boy was 11, Pacu Jalur race. Name left out (a child)."
+          },
+          {
+            "value": 400,
+            "q": "Right before tipoff, your teammate says 'I'm locked in.' What does he mean?",
+            "options": [
+              "He's fully focused",
+              "He's stuck in the gym",
+              "He's done for the day",
+              "He's feeling nervous"
+            ],
+            "answer": 0,
+            "fact": "Pro athletes say it too, and 'lock in' now has its own page in Merriam-Webster's slang dictionary.",
+            "src": "dictionary.com/browse/locked--in (informal: total concentration on the task in hand); merriam-webster.com/slang/lock-in. Replaced 'clanker' (also used in some memes as a stand-in for slurs)."
+          }
+        ]
+      },
+      {
+        "name": "TRL Era",
+        "questions": [
+          {
+            "value": 100,
+            "q": "Which boy band released 'Bye Bye Bye' in 2000?",
+            "options": [
+              "Backstreet Boys",
+              "NSYNC",
+              "98 Degrees",
+              "LFO"
+            ],
+            "answer": 1,
+            "fact": "Its album, No Strings Attached, sold 2.4 million copies in its first week.",
+            "src": "Wikipedia No Strings Attached (NSYNC album): Bye Bye Bye released Jan 17 2000; album sold over 2.4 million US copies in its first week."
+          },
+          {
+            "value": 200,
+            "q": "MTV's TRL let fans vote for the day's top videos. It stood for Total Request what?",
+            "options": [
+              "List",
+              "Line",
+              "Live",
+              "Lounge"
+            ],
+            "answer": 2,
+            "fact": "TRL broadcast from a studio overlooking Times Square from 1998 to 2008.",
+            "src": "Simple Wikipedia Total Request Live: premiered Sept 14 1998, original run ended Nov 16 2008; from MTV's Times Square studios."
+          },
+          {
+            "value": 300,
+            "q": "Which 2003 MTV show had Ashton Kutcher pranking celebrities?",
+            "options": [
+              "Jackass",
+              "Pimp My Ride",
+              "Cribs",
+              "Punk'd"
+            ],
+            "answer": 3,
+            "fact": "In its first episode, fake tax agents told Justin Timberlake they were taking his house.",
+            "src": "TheTVDB Punk'd S1E1 (Mar 17 2003): Frankie Muniz and Justin Timberlake. TIME: fake IRS agents said he owed back taxes and were repossessing his home. Pimp My Ride began 2004; Jackass and Cribs 2000."
+          },
+          {
+            "value": 400,
+            "q": "Which pop star won her first Grammy for her 2004 hit 'Toxic'?",
+            "options": [
+              "Britney Spears",
+              "Christina Aguilera",
+              "Jessica Simpson",
+              "Mandy Moore"
+            ],
+            "answer": 0,
+            "fact": "The song's famous swooping strings were sampled from a 1981 Bollywood movie song.",
+            "src": "Wikipedia Toxic (song): single Jan 2004; Best Dance Recording at the 47th Grammys (2005), her first and only Grammy; hook samples 'Tere Mere Beech Mein' from the 1981 film Ek Duuje Ke Liye. Aguilera won Best New Artist in 2000."
+          }
+        ]
+      },
+      {
+        "name": "Cartoon Corner",
+        "questions": [
+          {
+            "value": 100,
+            "q": "In the show Bluey, what kind of animal is Bluey?",
+            "options": [
+              "A cat",
+              "A fox",
+              "A dog",
+              "A bunny"
+            ],
+            "answer": 2,
+            "fact": "Bluey is a Blue Heeler, and her little sister Bingo is a Red Heeler.",
+            "src": "bluey.tv/characters/bingo: 'Bingo is Bluey's Red Heeler little sister.' Bluey is a Blue Heeler."
+          },
+          {
+            "value": 200,
+            "q": "In KPop Demon Hunters, what is the name of Rumi, Mira and Zoey's girl group?",
+            "options": [
+              "HUNTR/X",
+              "Saja Boys",
+              "Demon Divas",
+              "Moon Squad"
+            ],
+            "answer": 0,
+            "fact": "Their song 'Golden' hit No. 1 on the Billboard Hot 100 in August 2025.",
+            "src": "NPR 2025-08-13: Golden by HUNTR/X tops the Hot 100 (chart dated Aug 16 2025). Saja Boys are the rival demon boy band."
+          },
+          {
+            "value": 300,
+            "q": "Which princess rules the Mushroom Kingdom in the Super Mario games?",
+            "options": [
+              "Daisy",
+              "Peach",
+              "Rosalina",
+              "Zelda"
+            ],
+            "answer": 1,
+            "fact": "In the early American Mario games, she was called Princess Toadstool.",
+            "src": "GamesRadar / Time Extension: Peach was Princess Toadstool in early US releases until Super Mario 64. Daisy rules Sarasaland."
+          },
+          {
+            "value": 400,
+            "q": "In Minecraft, what is the weakest pickaxe that can mine diamonds?",
+            "options": [
+              "Stone",
+              "Wooden",
+              "Golden",
+              "Iron"
+            ],
+            "answer": 3,
+            "fact": "Minecraft has sold over 350 million copies, more than any other video game, says Guinness World Records.",
+            "src": "minecraft.fandom.com/wiki/Diamond: 'Diamond ore can be mined using an iron pickaxe or stronger' (gold is the lowest tier). Guinness 'Best-selling videogame': Minecraft, over 350 million units (Apr 2025)."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "countdown-2",
+    "blurb": "Family night: 2026's big games, movie night classics, and kid science",
+    "categories": [
+      {
+        "name": "Game Day 2026",
+        "questions": [
+          {
+            "value": 100,
+            "q": "Which team won Super Bowl LX in February 2026?",
+            "options": [
+              "New England Patriots",
+              "Seattle Seahawks",
+              "Kansas City Chiefs",
+              "Philadelphia Eagles"
+            ],
+            "answer": 1,
+            "fact": "Seattle beat New England 29 to 13, and running back Kenneth Walker III was named MVP.",
+            "src": "ESPN: Seahawks 29, Patriots 13, Feb 8 2026, Levi's Stadium; MVP Kenneth Walker III (RB); Seattle's second title."
+          },
+          {
+            "value": 200,
+            "q": "Which team beat the Spurs in the 2026 NBA Finals?",
+            "options": [
+              "Boston Celtics",
+              "OKC Thunder",
+              "New York Knicks",
+              "Cleveland Cavaliers"
+            ],
+            "answer": 2,
+            "fact": "It was the Knicks' first title since 1973, and Jalen Brunson was Finals MVP.",
+            "src": "Al Jazeera 2026-06-14: Knicks beat Spurs 4-1, first title since 1973, Brunson Finals MVP; NBA.com Game 5 takeaways."
+          },
+          {
+            "value": 300,
+            "q": "Which country beat Argentina in extra time to win the 2026 World Cup final?",
+            "options": [
+              "France",
+              "Brazil",
+              "England",
+              "Spain"
+            ],
+            "answer": 3,
+            "fact": "Ferran Torres scored the winner in the 106th minute at MetLife Stadium in New Jersey.",
+            "src": "Al Jazeera 2026-07-19: Spain 1-0 Argentina after extra time, Torres 106th minute, New York New Jersey Stadium (MetLife), East Rutherford NJ; Sky Sports, ESPN same."
+          },
+          {
+            "value": 400,
+            "q": "Which team picked BYU's AJ Dybantsa No. 1 in the 2026 NBA Draft?",
+            "options": [
+              "Washington Wizards",
+              "Utah Jazz",
+              "Memphis Grizzlies",
+              "Brooklyn Nets"
+            ],
+            "answer": 0,
+            "fact": "He was the first BYU player ever picked first overall. Utah took Darryn Peterson second.",
+            "src": "NBA.com: Wizards take Dybantsa No. 1, the first BYU player ever picked first; Peterson No. 2 to Utah, Boozer No. 3 to Memphis."
+          }
+        ]
+      },
+      {
+        "name": "Blockbuster Night",
+        "questions": [
+          {
+            "value": 100,
+            "q": "In Shrek (2001), what animal is Shrek's chatty best friend, voiced by Eddie Murphy?",
+            "options": [
+              "A horse",
+              "A donkey",
+              "A mule",
+              "A goat"
+            ],
+            "answer": 1,
+            "fact": "Eddie Murphy also voiced Mushu, the little dragon in Disney's Mulan (1998).",
+            "src": "Textbook: Donkey in Shrek (2001) and Mushu in Mulan (1998) were both voiced by Eddie Murphy."
+          },
+          {
+            "value": 200,
+            "q": "In The Matrix (1999), which color pill does Neo take?",
+            "options": [
+              "Blue",
+              "Green",
+              "Red",
+              "White"
+            ],
+            "answer": 2,
+            "fact": "The movie's falling green code was made from sushi recipes in Japanese cookbooks.",
+            "src": "Vice (2017, from CNET): production designer Simon Whiteley said the code came from his wife's Japanese cookbooks, 'made out of Japanese sushi recipes.' ('Scanned' not confirmed, so dropped.)"
+          },
+          {
+            "value": 300,
+            "q": "Napoleon Dynamite (2004) is set in a small town in which state?",
+            "options": [
+              "Utah",
+              "Montana",
+              "Wyoming",
+              "Idaho"
+            ],
+            "answer": 3,
+            "fact": "It was shot in Preston, Idaho, for about $400,000 and earned over $44 million.",
+            "src": "The Numbers: budget $400,000, domestic $44.5 million, worldwide $46.1 million. BYU Universe: set and shot in Preston, Idaho."
+          },
+          {
+            "value": 400,
+            "q": "Anchorman (2004) follows Ron Burgundy, the top news anchor in which city?",
+            "options": [
+              "San Diego",
+              "Los Angeles",
+              "Phoenix",
+              "Denver"
+            ],
+            "answer": 0,
+            "fact": "Ron Burgundy was loosely based on Mort Crim, a real anchorman Will Ferrell saw in a TV documentary.",
+            "src": "CBS Philadelphia: Ron Burgundy loosely based on Crim; Michigan Public (2013): Ferrell got the idea from a documentary on Jessica Savitch featuring her Philadelphia co-anchor (Crim). Film set in San Diego."
+          }
+        ]
+      },
+      {
+        "name": "Kid Science",
+        "questions": [
+          {
+            "value": 100,
+            "q": "What color do you get when you mix blue paint and yellow paint?",
+            "options": [
+              "Purple",
+              "Green",
+              "Orange",
+              "Brown"
+            ],
+            "answer": 1,
+            "fact": "Red, yellow and blue are the primary colors of paint. Mix any two to make a new color.",
+            "src": "Textbook color mixing (RYB primaries). Near twin of A8 monday-mixer-2 Color Wheel 100 (different wording, build passes)."
+          },
+          {
+            "value": 200,
+            "q": "What is the closest star to Earth?",
+            "options": [
+              "The Moon",
+              "The North Star",
+              "The Sun",
+              "Mars"
+            ],
+            "answer": 2,
+            "fact": "Sunlight takes about 8 minutes to travel from the Sun to Earth.",
+            "src": "NASA: sunlight reaches Earth in about 8 minutes 20 seconds."
+          },
+          {
+            "value": 300,
+            "q": "Which is the biggest planet in our solar system?",
+            "options": [
+              "Saturn",
+              "Earth",
+              "Neptune",
+              "Jupiter"
+            ],
+            "answer": 3,
+            "fact": "More than 1,000 Earths could fit inside Jupiter.",
+            "src": "NASA Jupiter facts: if Jupiter were a hollow shell, 1,000 Earths could fit inside (by volume about 1,300)."
+          },
+          {
+            "value": 400,
+            "q": "What gas do people need to breathe in to stay alive?",
+            "options": [
+              "Oxygen",
+              "Helium",
+              "Carbon dioxide",
+              "Neon"
+            ],
+            "answer": 0,
+            "fact": "Plants give off oxygen when they use sunlight to make their food.",
+            "src": "Textbook photosynthesis. (Old fact said plants give off 'the oxygen we breathe'; about half comes from ocean phytoplankton, so reworded.)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "countdown-1",
+    "blurb": "Family night finale: words of the year, Y2K gadgets, and brain busters",
+    "categories": [
+      {
+        "name": "Words of the Year",
+        "questions": [
+          {
+            "value": 100,
+            "q": "Which number, shouted with a juggling hand wave, was Dictionary.com's 2025 Word of the Year?",
+            "options": [
+              "One two",
+              "Six seven",
+              "Three four",
+              "Eight nine"
+            ],
+            "answer": 1,
+            "fact": "Dictionary.com says to say it 'six seven,' never 'sixty seven.'",
+            "src": "dictionary.com/e/word-of-the-year-2025: 67 (also 6 7, 6-7), said 'six seven,' never 'sixty-seven'; palms up, alternately up and down; meaning linked to 'so-so.'"
+          },
+          {
+            "value": 200,
+            "q": "If a teen calls Dad 'unc,' what are they saying?",
+            "options": [
+              "He's super cool",
+              "He's being bossy",
+              "He's acting old",
+              "He's really strong"
+            ],
+            "answer": 2,
+            "fact": "Short for uncle, 'unc' made Dictionary.com's 2026 Word of the Year shortlist.",
+            "src": "merriam-webster.com/slang/unc: shortening of 'uncle,' often used humorously to indicate old age. KATV (Dictionary.com 2026 WOTY): shortlist affordability, data center, odyssey, unc."
+          },
+          {
+            "value": 300,
+            "q": "Dictionary.com's 2026 Word of the Year is about trying to optimize something. What is it?",
+            "options": [
+              "Yapping",
+              "Aura farming",
+              "Glazing",
+              "Maxxing"
+            ],
+            "answer": 3,
+            "fact": "It can stand alone or join other words, like nonnamaxxing: picking up the habits of an Italian grandma.",
+            "src": "KATV / The National Desk: Dictionary.com 2026 WOTY 'maxxing,' trying to maximize or optimize something, alone or attached; nonnamaxxing = habits of an Italian grandmother. Smithsonian same."
+          },
+          {
+            "value": 400,
+            "q": "Collins Dictionary's 2026 Word of the Year is 'mogging.' What does it mean?",
+            "options": [
+              "Outshining someone",
+              "Mocking someone",
+              "Ignoring someone",
+              "Copying someone"
+            ],
+            "answer": 0,
+            "fact": "Collins says its use jumped 210% in 2026. Young people mostly use it playfully when someone gets upstaged.",
+            "src": "KSL (AP), Nov 2026: Collins WOTY 'mogging,' to outshine someone; 210% rise in 2026; used playfully when someone is upstaged. AMOG origin not in any source checked, so dropped."
+          }
+        ]
+      },
+      {
+        "name": "Y2K Gadgets",
+        "questions": [
+          {
+            "value": 100,
+            "q": "Which 2006 Nintendo console had motion sensing remotes for games like bowling?",
+            "options": [
+              "GameCube",
+              "Wii",
+              "DS",
+              "Switch"
+            ],
+            "answer": 1,
+            "fact": "In the US, Wii Sports came with the console, and it sold nearly 83 million copies.",
+            "src": "Wikipedia List of best-selling Wii games: Wii Sports nearly 82.90 million, bundled in all regions except Japan and South Korea."
+          },
+          {
+            "value": 200,
+            "q": "Heelys sneakers had what hidden in the heel?",
+            "options": [
+              "A magnet",
+              "A spring",
+              "A wheel",
+              "A speaker"
+            ],
+            "answer": 2,
+            "fact": "Heelys were invented by Roger Adams and came out in 2000.",
+            "src": "Wikipedia Heelys, Inc.: created by Roger Adams, Heeling Sports started in 2000; The Hustle: 'Heelys were born in 2000.' 'A light' dropped: Heelys sells light up models (Premium 1 Lo Light Up, Voltz)."
+          },
+          {
+            "value": 300,
+            "q": "Which company made the very thin RAZR flip phone everyone wanted in 2004?",
+            "options": [
+              "Nokia",
+              "Samsung",
+              "LG",
+              "Motorola"
+            ],
+            "answer": 3,
+            "fact": "The RAZR sold about 130 million phones, more than any other flip phone ever.",
+            "src": "Wikipedia Motorola Razr V3: released Sept 2004 (US Nov 2004); about 130 million sold; 'best-selling clamshell (flip) mobile phone of all time.'"
+          },
+          {
+            "value": 400,
+            "q": "Nokia, maker of the nearly unbreakable 3310 phone, comes from which country?",
+            "options": [
+              "Finland",
+              "Sweden",
+              "Japan",
+              "Germany"
+            ],
+            "answer": 0,
+            "fact": "The 3310 came out in 2000, and lots of kids spent hours playing Snake on it.",
+            "src": "Nokia is a Finnish company; 3310 launched Sept 2000 (TechRadar 20th anniversary); Wikipedia Snake II: re-released for the 3310 in 2000."
+          }
+        ]
+      },
+      {
+        "name": "Brain Busters",
+        "questions": [
+          {
+            "value": 100,
+            "q": "The new year starts at what time?",
+            "options": [
+              "Noon",
+              "Sunrise",
+              "Midnight",
+              "Sunset"
+            ],
+            "answer": 2,
+            "fact": "In New York's Times Square, a glowing ball drops during the last minute of the year.",
+            "src": "timessquarenyc.org: 'At 11:59 p.m., the Ball begins its descent.'"
+          },
+          {
+            "value": 200,
+            "q": "What is 6 + 7?",
+            "options": [
+              "12",
+              "13",
+              "14",
+              "11"
+            ],
+            "answer": 1,
+            "fact": "7 + 6 is 13 too. You can add numbers in any order and get the same answer.",
+            "src": "Arithmetic (commutative property)."
+          },
+          {
+            "value": 300,
+            "q": "Which is the biggest ocean on Earth?",
+            "options": [
+              "Atlantic",
+              "Indian",
+              "Arctic",
+              "Pacific"
+            ],
+            "answer": 3,
+            "fact": "The Pacific is bigger than all of Earth's land put together.",
+            "src": "NOAA Ocean Explorer: the Pacific is 'larger than the landmass of all the continents combined.'"
+          },
+          {
+            "value": 400,
+            "q": "By the count most US schools teach, how many continents are there?",
+            "options": [
+              "7",
+              "5",
+              "6",
+              "8"
+            ],
+            "answer": 0,
+            "fact": "Asia is the biggest continent, and Australia is the smallest.",
+            "src": "Textbook seven continent model (US schools); Asia largest, Australia smallest. Question scoped because 5 and 6 continent counts are taught elsewhere."
+          }
+        ]
+      }
+    ]
+  }
+]
