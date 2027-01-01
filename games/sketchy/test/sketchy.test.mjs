@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createApi } from '../server/api.js';
 import { memoryStore } from '../../no-cap/server/store.js';
 import { PHRASES } from '../server/phrases.mjs';
-import { pieces, plain, cleanStrokes, DECKS, DRAW_MS, POINTS } from '../shared/rules.mjs';
+import { pieces, plain, cleanStrokes, DECKS, DRAW_MS, POINTS, DUEL } from '../shared/rules.mjs';
 import { EARN } from '../../../public/lab/wallet-catalog.mjs';
 
 let fails = 0;
@@ -15,7 +15,10 @@ ok(DECKS.filter((d) => d.id !== 'mixed').every((d) => PHRASES[d.id] && PHRASES[d
 ok(new Set(all).size === all.length, 'no saying twice');
 ok(all.every((s) => { const n = pieces(s).filter((p) => p.draw).length; return n >= 2 && n <= 6; }), 'every saying has 2 to 6 words to draw');
 ok(all.every((s) => !/[{}]/.test(plain(s)) && (s.match(/\{/g) || []).length === (s.match(/\}/g) || []).length), 'every saying’s braces pair up');
-ok(!all.some((s) => /sleigh bells ring|are you listening|walking in a winter|jingle bell|let it snow|rudolph|frosty/i.test(s)), 'no song lyrics or famous characters');
+// songs only from before 1929: none of these newer lines (still under copyright)
+ok(!all.some((s) => /sleigh bells ring|are you listening|walking in a winter|let it snow|rudolph|frosty the|let it go|baby shark|wheels on the bus|little teapot|build a snowman|friend in me|hakuna|bibbidi|supercali|tale as old as time|catch 'em all|catch ’em all|happy and you know it|you are my sunshine|all i want for christmas|second star to the right|i’m late|i'm late/i.test(s)), 'no lines from newer songs');
+ok(DECKS.filter((d) => d.id !== 'mixed').every((d) => PHRASES[d.id].filter((s) => pieces(s).filter((p) => p.draw).length === DUEL.words).length >= DUEL.turns * 2), 'every deck has enough two-word phrases for a head-to-head game');
+ok(all.length >= 400, `a healthy library (${all.length} sayings)`);
 for (let k = 2; k <= 6; k++) ok(all.some((s) => pieces(s).filter((p) => p.draw).length === k), `a saying with ${k} words to draw`);
 ok(JSON.stringify(cleanStrokes([{ c: 99, w: -3, p: [5, 5, 2000, -40, 'x'] }])) === JSON.stringify([{ c: 9, w: 0, p: [5, 5, 1000, 0] }]), 'drawings are cleaned into the 1000 square');
 
@@ -52,7 +55,7 @@ ok(views.slice(1).every((x) => x.mine.length >= 1 && !x.saying), 'each drawer ge
 ok(new Set(words).size >= 2, `the drawers' words are different words of the saying (${words.join(', ')})`);
 const hidden = (txt, w) => !new RegExp(`\\b${w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(txt);
 ok(words.filter((w) => w.length > 2).every((w) => hidden(screenDraw, w) && hidden(JSON.stringify(gv).toLowerCase(), w)), 'neither the screen nor the guesser sees a single word of it');
-ok(views.slice(1).every((x) => { const own = x.mine.map((m) => m.word); const txt = JSON.stringify(x).toLowerCase(); return words.filter((w) => w.length > 2 && !own.includes(w)).every((w) => hidden(txt, w)); }), 'no drawer sees anyone else’s word');
+ok(views.slice(1).every((x) => { const own = x.mine.map((m) => m.word.toLowerCase()); const txt = JSON.stringify(x).toLowerCase(); return words.filter((w) => w.length > 2 && !own.includes(w.toLowerCase())).every((w) => hidden(txt, w)); }), 'no drawer sees anyone else’s word');
 failed = null; try { await call(`/rooms/${code}/reveal`, { seat: S }); } catch (e) { failed = e; }
 ok(failed && failed.status === 409, 'no reveal while people are still drawing and the clock is running');
 // two draw, then the clock runs out
@@ -62,7 +65,8 @@ failed = null; try { await call(`/rooms/${code}/draw`, { seat: seats[1], slot: 9
 ok(failed && failed.status === 403, 'a drawer can only send their own word');
 now += DRAW_MS + 1000;
 v = await call(`/rooms/${code}/reveal`, { seat: S });
-ok(v.phase === 'reveal' && v.board && v.board.every((b) => b.word === undefined), 'the clock runs out: the reveal shows the sentence’s shape, still no words');
+ok(v.phase === 'reveal' && v.board && v.board.filter((b) => b.draw).every((b) => b.word === undefined), 'the clock runs out: the reveal hides the drawn words');
+ok(v.board.filter((b) => b.gap).every((b) => typeof b.word === 'string' && b.word.length > 0), 'and shows the words in between');
 const dr = await call(`/rooms/${code}/drawings`, { seat: S });
 ok(dr.list.filter((d) => d.strokes).length >= 2 && dr.list.some((d) => !d.strokes), 'the drawings come back (a missing one as empty)');
 await call(`/rooms/${code}/guess`, { seat: seats[0], text: 'early bird gets the worm' });
@@ -90,6 +94,35 @@ ok(v.phase === 'final' && v.log.length === 4 && new Set(v.log.map((l) => l.guess
 ok(new Set(v.log.map((l) => l.saying)).size === 4, 'no saying twice in a game');
 v = await call(`/rooms/${code}/again`, { seat: S });
 ok(v.phase === 'lobby' && v.players.every((p) => p.score === 0) && v.gameNo === 2, 'play again: a new game in the same room');
+
+// ---- two players: head to head, the host guesses
+{
+  const r2 = await call('/rooms', { deck: 'mixed', rounds: 'once' });
+  const S2 = r2.seat, c2 = r2.code;
+  const duo = [(await call(`/rooms/${c2}/join`, { name: 'Roman' })).seat, (await call(`/rooms/${c2}/join`, { name: 'Jay' })).seat];
+  let w = await call(`/rooms/${c2}`, { seat: S2 });
+  ok(w.mode === 'duel', 'two in the lobby: head to head');
+  w = await call(`/rooms/${c2}/start`, { seat: S2 });
+  ok(w.phase === 'draw' && w.mode === 'duel' && w.roundsTotal === DUEL.turns * 2 && w.guesser === 'screen', `two players can start: ${DUEL.turns} turns each, the host guesses`);
+  const tally = { Roman: 0, Jay: 0 }, drawers = [];
+  for (let t = 1; t <= DUEL.turns * 2; t++) {
+    const pv = await Promise.all(duo.map((s) => call(`/rooms/${c2}`, { seat: s })));
+    const d = pv.findIndex((x) => x.mine.length), other = 1 - d;
+    drawers.push(d);
+    ok(d >= 0 && pv[d].mine.length === DUEL.words && pv[other].mine.length === 0 && pv[d].drawer === duo[d].pid, `turn ${t}: one player draws ${DUEL.words} words, the other none`);
+    let last;
+    for (const m of pv[d].mine) last = await call(`/rooms/${c2}/draw`, { seat: duo[d], slot: m.slot, strokes: stroke });
+    ok(last.phase === 'reveal' && last.board.filter((b) => b.draw).length === DUEL.words && last.board.filter((b) => b.draw).every((b) => b.word === undefined) && last.board.filter((b) => b.gap).every((b) => b.word), `turn ${t}: two drawings, the words in between shown`);
+    await call(`/rooms/${c2}/answer`, { seat: S2 });
+    const got = t % 3 !== 0;
+    w = await call(`/rooms/${c2}/score`, { seat: S2, got });
+    if (got) tally[d === 0 ? 'Roman' : 'Jay']++;
+    w = await call(`/rooms/${c2}/next`, { seat: S2 });
+  }
+  ok(drawers.every((d, i) => d === i % 2), 'the two take turns, first to join draws first');
+  ok(w.phase === 'final' && w.players.every((p) => p.score === tally[p.name]), `a phrase the host got is one for whoever drew it (${JSON.stringify(tally)})`);
+  ok(new Set(w.log.map((l) => l.saying)).size === DUEL.turns * 2, 'no phrase twice');
+}
 
 // ---- the page and the lab
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), js = readFileSync(new URL('../game.js', import.meta.url), 'utf8');

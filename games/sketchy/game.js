@@ -1,7 +1,8 @@
 // Sketchy (Capra Lab, Nov 29 2026): the shared screen and the phones, one page.
 // The screen hosts (lobby, the clock, the reveal, the scores); a phone joins, draws its one word or guesses.
+// Two players play head to head (Dec 31 2026): the host at the screen guesses, the two take turns drawing two words.
 // The server (server/api.js) keeps the saying; this page only ever gets what its seat may see.
-import { DECKS, COLORS, WIDTHS, MIN_PLAYERS, GUESS_MAX } from './shared/rules.mjs';
+import { DECKS, COLORS, WIDTHS, MIN_PLAYERS, GUESS_MAX, DUEL } from './shared/rules.mjs';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -134,10 +135,23 @@ function scoresHTML(v) {
   const sorted = [...v.players].sort((a, b) => b.score - a.score), best = sorted.length ? sorted[0].score : 0;
   return `<div class="board-scores">${sorted.map((p, i) => `<div class="row${p.score === best && best > 0 ? ' top' : ''}"><span>${p.score === best && best > 0 ? '👑' : i + 1}</span><span>${esc(p.name)}</span><b>${p.score}</b></div>`).join('')}</div>`;
 }
+const lobbyLen = (v) => (v.players.length === 2 ? `HEAD TO HEAD · ${DUEL.turns} TURNS EACH` : v.rounds === 'twice' ? 'EVERYONE GUESSES TWICE' : 'EVERYONE GUESSES ONCE');
+// head to head: the two players side by side, phrases so far
+function duelScoreHTML(v) {
+  return `<div class="duel">${v.players.map((p) => `<div class="duel-p${p.pid === v.drawer ? ' on' : ''}"><span class="dot" style="background:${tintOf(v, p.pid)}">${esc(p.name[0] || '?').toUpperCase()}</span><b>${esc(p.name)}</b><span class="n">${p.score}</span><small>${p.score === 1 ? 'PHRASE' : 'PHRASES'}</small></div>`).join('<span class="vs">VS</span>')}</div>`;
+}
+function duelFinalHTML(v) {
+  const [a, b] = v.players;
+  const tie = !b || a.score === b.score, win = tie ? null : a.score > b.score ? a : b;
+  return `<div class="verdict got" style="justify-self:center">${tie ? 'IT’S A TIE!' : `👑 ${esc(win.name).toUpperCase()} WINS!`}</div>`;
+}
 function boardHTML(v) {
-  const drawn = v.board.filter((b) => b.draw).length, gaps = v.board.length - drawn;
-  const W = Math.min(1360, window.innerWidth - 40), H = window.innerHeight;
-  const pic = Math.round(Math.max(84, Math.min(H * 0.34, 270, (W - gaps * 60 - drawn * 24) / Math.max(1, drawn))));
+  const drawn = v.board.filter((b) => b.draw).length;
+  const W = Math.min(1360, window.innerWidth - 40), H = window.innerHeight, fs = Math.max(22, Math.min(36, window.innerWidth * 0.026));
+  // the words in between take room too (they show now, JC Dec 31 2026), so the drawings share what's left of a line or two
+  const gapW = v.board.filter((b) => b.gap).reduce((n, b) => n + String(b.word || '').length * fs * 0.62 + 22, 0);
+  const lines = gapW + drawn * 200 > W * 1.05 ? 2 : 1;
+  const pic = Math.round(Math.max(84, Math.min(H * (lines > 1 ? 0.24 : 0.34), 270, (W * lines - gapW - drawn * 24) / Math.max(1, drawn))));
   return `<div class="sentence" id="board" style="--pic:${pic}px">${v.board.map((b) => b.draw
     ? `<div class="slot${b.by.length > 1 ? ' dup' : ''}" data-slot="${b.i}"><div class="pics">${b.by.map((pid) => `<canvas data-pid="${pid}" aria-label="A drawing"></canvas>`).join('')}</div><div class="wd">${b.word ? esc(b.word) : ''}</div></div>`
     : `<div class="slot gap">${b.word ? `<div class="wd">${esc(b.word)}</div>` : '<div class="blank"></div>'}</div>`).join('')}</div>`;
@@ -145,29 +159,38 @@ function boardHTML(v) {
 function buildScreen(v) {
   const scr = $('scr'), dk = deckOf(v.deck);
   if (v.phase === 'lobby') {
-    scr.innerHTML = `${top(v, 'SKETCHY', `${dk.emoji} ${dk.name.toUpperCase()} · ${v.rounds === 'twice' ? 'EVERYONE GUESSES TWICE' : 'EVERYONE GUESSES ONCE'}`)}
+    scr.innerHTML = `${top(v, 'SKETCHY', `${dk.emoji} ${dk.name.toUpperCase()} · ${lobbyLen(v)}`)}
       <div class="lobby-grid">
         <div class="joinbig"><span class="label" style="color:#7A6A8A">ON YOUR PHONE, GO TO</span><span class="url">${esc(location.host)}/sketchy</span><span class="label" style="color:#7A6A8A">TAP JOIN AND ENTER</span><span class="code">${esc(v.code)}</span></div>
         <div style="display:grid;gap:14px;align-content:start"><p class="label" id="pcount"></p><div class="people" id="people"></div>
           <button class="btn big" type="button" data-act="start" id="startBtn">START ▸</button><p class="note" id="startNote"></p></div>
       </div>`;
+  } else if (v.phase === 'draw' && v.mode === 'duel') {
+    scr.innerHTML = `${top(v, `TURN ${v.round} OF ${v.roundsTotal}`, `${dk.emoji} ${dk.name.toUpperCase()} · HEAD TO HEAD`)}
+      <div class="guesser-big"><span class="label">NOW DRAWING</span><span class="nm">🎨 ${esc(nameOf(v, v.drawer)).toUpperCase()}</span>
+      <p class="note" style="font-size:18px;max-width:640px">${esc(nameOf(v, v.drawer))} has ${DUEL.words} secret words to draw. Host, you're guessing: no peeking at the phone!</p>
+      <span class="clockbig" id="clock"></span></div>${duelScoreHTML(v)}`;
   } else if (v.phase === 'draw') {
     scr.innerHTML = `${top(v, `ROUND ${v.round} OF ${v.roundsTotal}`, `${dk.emoji} ${dk.name.toUpperCase()}`)}
       <div class="guesser-big"><span class="label">THE GUESSER</span><span class="nm">🕵️ ${esc(nameOf(v, v.guesser)).toUpperCase()}</span>
       <p class="note" style="font-size:18px;max-width:640px">Everybody else: draw your secret word on your phone. No letters, no showing anyone! ${esc(nameOf(v, v.guesser))}, no peeking.</p>
       <span class="clockbig" id="clock"></span></div><div class="people" id="people" style="justify-content:center"></div>`;
   } else if (v.phase === 'reveal' || v.phase === 'answer' || v.phase === 'scored') {
-    const ctl = v.phase === 'reveal' ? `<button class="btn big" type="button" data-act="answer">SHOW THE SAYING</button>`
+    const ctl = v.phase === 'reveal' ? `<button class="btn big" type="button" data-act="answer">${v.mode === 'duel' ? 'SHOW THE PHRASE' : 'SHOW THE SAYING'}</button>`
       : v.phase === 'answer' ? `<button class="btn big good" type="button" data-act="got">✅ GOT IT</button><button class="btn big bad" type="button" data-act="miss">❌ STUMPED</button>`
-        : `<button class="btn big" type="button" data-act="next">${v.round >= v.roundsTotal ? 'FINAL SCORES ▸' : 'NEXT ROUND ▸'}</button>`;
-    const head = v.phase === 'reveal' ? `<p class="label" style="text-align:center">${esc(nameOf(v, v.guesser)).toUpperCase()}, WHAT’S THE SAYING?</p>`
-      : `${v.phase === 'scored' ? `<div class="verdict ${v.got ? 'got' : 'miss'}">${v.got ? `${esc(nameOf(v, v.guesser)).toUpperCase()} GOT IT!` : 'STUMPED!'}</div>` : ''}<div class="saying">${esc(v.saying || '')}</div>`;
-    scr.innerHTML = `${top(v, `ROUND ${v.round} OF ${v.roundsTotal}`, `${dk.emoji} ${dk.name.toUpperCase()} · 🕵️ ${esc(nameOf(v, v.guesser)).toUpperCase()} GUESSING`)}
+        : `<button class="btn big" type="button" data-act="next">${v.round >= v.roundsTotal ? 'FINAL SCORES ▸' : v.mode === 'duel' ? 'NEXT TURN ▸' : 'NEXT ROUND ▸'}</button>`;
+    const duel = v.mode === 'duel', who = duel ? nameOf(v, v.drawer) : nameOf(v, v.guesser);
+    const head = v.phase === 'reveal' ? `<p class="label" style="text-align:center">${duel ? `HOST, WHAT’S ${esc(who).toUpperCase()}’S PHRASE?` : `${esc(who).toUpperCase()}, WHAT’S THE SAYING?`}</p>`
+      : `${v.phase === 'scored' ? `<div class="verdict ${v.got ? 'got' : 'miss'}">${v.got ? (duel ? `ONE FOR ${esc(who).toUpperCase()}!` : `${esc(who).toUpperCase()} GOT IT!`) : 'STUMPED!'}</div>` : ''}<div class="saying">${esc(v.saying || '')}</div>`;
+    const small = duel ? `${dk.emoji} ${dk.name.toUpperCase()} · 🎨 ${esc(who).toUpperCase()} DREW IT` : `${dk.emoji} ${dk.name.toUpperCase()} · 🕵️ ${esc(who).toUpperCase()} GUESSING`;
+    const after = !duel ? `<p class="note" style="text-align:center">${v.got ? '+2 for the guesser, +1 for every artist' : 'No points this round'}</p><div class="people" style="justify-content:center">${peopleHTML(v, { scores: true })}</div>`
+      : `<p class="note" style="text-align:center">${v.got ? `+1 phrase for ${esc(who)}` : 'No phrase this turn'}</p>${duelScoreHTML(v)}`;
+    scr.innerHTML = `${top(v, `${duel ? 'TURN' : 'ROUND'} ${v.round} OF ${v.roundsTotal}`, small)}
       ${head}${boardHTML(v)}<div class="guessbub" id="guess" hidden></div><div class="ctl">${ctl}</div>
-      ${v.phase === 'scored' ? `<p class="note" style="text-align:center">${v.got ? '+2 for the guesser, +1 for every artist' : 'No points this round'}</p><div class="people" style="justify-content:center">${peopleHTML(v, { scores: true })}</div>` : ''}`;
+      ${v.phase === 'scored' ? after : ''}`;
     showDrawings(v);
   } else if (v.phase === 'final') {
-    scr.innerHTML = `${top(v, 'FINAL SCORES', `${dk.emoji} ${dk.name.toUpperCase()}`)}${scoresHTML(v)}
+    scr.innerHTML = `${top(v, 'FINAL SCORES', `${dk.emoji} ${dk.name.toUpperCase()}${v.mode === 'duel' ? ' · HEAD TO HEAD' : ''}`)}${v.mode === 'duel' ? duelFinalHTML(v) : ''}${scoresHTML(v)}
       <div class="ctl"><button class="btn big" type="button" data-act="again">PLAY AGAIN ▸</button><button class="btn alt" type="button" data-act="home">New room</button></div><div id="share" style="max-width:520px;width:100%;justify-self:center"></div>`;
     shareInto($('share'), v);
   }
@@ -179,7 +202,10 @@ function updateScreen(v) {
   if (v.phase === 'lobby') {
     $('pcount').textContent = `PLAYERS (${v.players.length})`;
     $('startBtn').disabled = v.players.length < MIN_PLAYERS;
-    $('startNote').textContent = v.players.length < MIN_PLAYERS ? `Waiting for ${MIN_PLAYERS - v.players.length} more (3 to 12 players).` : 'Everybody in? Start when you’re ready.';
+    const sm = $('scr').querySelector('.scr-title small'); if (sm) sm.textContent = `${deckOf(v.deck).emoji} ${deckOf(v.deck).name.toUpperCase()} · ${lobbyLen(v)}`;
+    $('startNote').textContent = v.players.length < MIN_PLAYERS ? `Waiting for ${MIN_PLAYERS - v.players.length} more (2 to 12 players).`
+      : v.players.length === 2 ? `Two players: head to head. The host guesses and they take turns drawing ${DUEL.words} words of a phrase, ${DUEL.turns} turns each. Most phrases wins.`
+        : 'Everybody in? Start when you’re ready.';
     people.querySelectorAll('[data-remove]').forEach((b) => { b.onclick = () => act('remove', { who: b.dataset.remove }); });
   }
   const g = $('guess');
@@ -230,19 +256,20 @@ function renderPhone(v) {
   if (!me) { stop(); store.set(seatKey(code), null); show('join'); $('joinErr').textContent = 'You were taken out of the room. Join again?'; return; }
   const mine = v.mine || [], todo = mine.find((m) => !m.done);
   const isG = v.guesser === me.pid && v.phase !== 'lobby' && v.phase !== 'final';
-  $('phTop').textContent = `${v.code} · ${me.name.toUpperCase()} · ${me.score} PTS`;
+  const duel = v.mode === 'duel', myTurn = duel && v.drawer === me.pid;
+  $('phTop').textContent = `${v.code} · ${me.name.toUpperCase()} · ${me.score} ${duel ? (me.score === 1 ? 'PHRASE' : 'PHRASES') : 'PTS'}`;
   const sig = `${v.phase}:${v.round}:${v.gameNo}:${isG}:${todo ? todo.slot : 'x'}:${mine.length}`;
   if (sig === lastSig) { if (v.phase === 'reveal' && isG) { const s = $('sentGuess'); if (s) s.textContent = v.guess ? `Sent: “${v.guess}”` : ''; } return; }
   lastSig = sig;
   const ph = $('ph');
   if (v.phase === 'lobby') {
-    ph.innerHTML = `<div class="big-msg"><i>🎨</i><b>YOU’RE IN, ${esc(me.name).toUpperCase()}!</b><p>Watch the screen. The game starts when the host is ready (${v.players.length} in so far).</p></div>`;
+    ph.innerHTML = `<div class="big-msg"><i>🎨</i><b>YOU’RE IN, ${esc(me.name).toUpperCase()}!</b><p>Watch the screen. The game starts when the host is ready (${v.players.length} in so far).${v.players.length === 2 ? ` Two players play head to head: the host guesses your drawings, ${DUEL.turns} turns each.` : ''}</p></div>`;
   } else if (v.phase === 'draw') {
     if (isG) ph.innerHTML = `<div class="big-msg"><i>🕵️</i><b>YOU’RE THE GUESSER</b><p>No peeking at anyone’s phone! When the drawings show up on the screen, figure out the saying.</p></div>`;
     else if (todo) {
       ph.innerHTML = `<div class="ph-draw" style="display:grid;gap:12px">
         <div class="pad-wrap"><canvas class="pad" id="pad" aria-label="Draw here"></canvas><span class="pad-clock" id="padClock"></span></div>
-        <div class="ph-word"><small>DRAW THIS (KEEP IT SECRET)</small><b>${esc(todo.word)}</b></div>
+        <div class="ph-word"><small>${mine.length > 1 ? `WORD ${mine.indexOf(todo) + 1} OF ${mine.length} · ` : ''}DRAW THIS (KEEP IT SECRET)</small><b>${esc(todo.word)}</b></div>
         <div class="tools"><div class="swatches" id="sw">${COLORS.map((c, i) => `<button class="sw" type="button" data-c="${i}" style="background:${c}" aria-label="Color ${i + 1}" aria-pressed="${i === 0}"></button>`).join('')}</div>
           <div class="tool-row"><button type="button" data-w="0" aria-label="Thin"><span class="dotw" style="width:6px;height:6px"></span></button><button type="button" data-w="1" aria-pressed="true" aria-label="Medium"><span class="dotw" style="width:12px;height:12px"></span></button><button type="button" data-w="2" aria-label="Thick"><span class="dotw" style="width:20px;height:20px"></span></button><button type="button" id="undoBtn">↶ Undo</button><button type="button" id="clearBtn">Clear</button></div>
           <button class="btn big" type="button" id="sendBtn">SEND IT ▸</button><p class="note" style="text-align:center">No letters or numbers. Just draw it!</p></div></div>`;
@@ -251,7 +278,8 @@ function renderPhone(v) {
       ph.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => { pad.w = +b.dataset.w; ph.querySelectorAll('[data-w]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }; });
       $('undoBtn').onclick = () => pad.undo(); $('clearBtn').onclick = () => pad.clear();
       $('sendBtn').onclick = () => send(todo.slot);
-    } else if (mine.length) ph.innerHTML = `<div class="big-msg"><i>✅</i><b>SENT!</b><p>Waiting for everybody else. Keep your word a secret!</p></div>`;
+    } else if (mine.length) ph.innerHTML = `<div class="big-msg"><i>✅</i><b>SENT!</b><p>${duel ? 'Watch the screen. Can the host get your phrase?' : 'Waiting for everybody else. Keep your word a secret!'}</p></div>`;
+    else if (duel) ph.innerHTML = `<div class="big-msg"><i>🍿</i><b>${esc(v.players.find((p) => p.pid === v.drawer)?.name || 'They').toUpperCase()} IS DRAWING</b><p>Your turn is next. No hints for the host!</p></div>`;
     else ph.innerHTML = `<div class="big-msg"><i>⏳</i><b>NEXT ROUND YOU’RE IN</b><p>This round started before you joined. Watch the screen!</p></div>`;
   } else if (v.phase === 'reveal') {
     if (isG) {
@@ -259,12 +287,13 @@ function renderPhone(v) {
         <div class="guess-form"><div class="field"><input id="guessIn" maxlength="${GUESS_MAX}" autocomplete="off" placeholder="Your guess"></div><button class="btn big" type="button" id="guessBtn">SEND MY GUESS</button><p class="note" id="sentGuess" style="text-align:center"></p></div>`;
       $('guessBtn').onclick = () => { const t = $('guessIn').value.trim(); if (t) act('guess', { text: t }); };
       $('guessIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('guessBtn').click(); });
-    } else ph.innerHTML = `<div class="big-msg"><i>🤫</i><b>SHH!</b><p>${esc(v.players.find((p) => p.pid === v.guesser)?.name || 'The guesser')} is guessing. No hints!${mine.length ? ` You drew <b>${esc(mine[0].word)}</b>.` : ''}</p></div>`;
+    } else ph.innerHTML = `<div class="big-msg"><i>🤫</i><b>SHH!</b><p>${duel ? 'The host' : esc(v.players.find((p) => p.pid === v.guesser)?.name || 'The guesser')} is guessing. No hints!${mine.length ? ` You drew <b>${mine.map((m) => esc(m.word)).join('</b> and <b>')}</b>.` : ''}</p></div>`;
   } else if (v.phase === 'answer' || v.phase === 'scored') {
-    ph.innerHTML = `<div class="big-msg"><i>${v.phase === 'scored' ? (v.got ? '🎉' : '😵') : '👀'}</i><b>${v.phase === 'scored' ? (v.got ? 'GOT IT!' : 'STUMPED!') : 'THE SAYING WAS'}</b><p style="font-size:20px;font-weight:800">“${esc(v.saying || '')}”</p><p>Your score: ${me.score}</p></div>`;
+    ph.innerHTML = `<div class="big-msg"><i>${v.phase === 'scored' ? (v.got ? '🎉' : '😵') : '👀'}</i><b>${v.phase === 'scored' ? (v.got ? (myTurn ? 'YOU SCORED!' : 'GOT IT!') : 'STUMPED!') : 'THE SAYING WAS'}</b><p style="font-size:20px;font-weight:800">“${esc(v.saying || '')}”</p><p>${duel ? `Your phrases: ${me.score}` : `Your score: ${me.score}`}</p></div>`;
   } else if (v.phase === 'final') {
     const sorted = [...v.players].sort((a, b) => b.score - a.score), best = sorted[0] ? sorted[0].score : 0;
-    ph.innerHTML = `<div class="big-msg" style="padding-bottom:4px"><i>${me.score === best && best > 0 ? '👑' : '🎨'}</i><b>${me.score === best && best > 0 ? 'YOU WIN!' : 'GOOD GAME!'}</b></div>${scoresHTML(v)}<div id="phShare"></div>`;
+    const tie = duel && sorted.length === 2 && sorted[0].score === sorted[1].score;
+    ph.innerHTML = `<div class="big-msg" style="padding-bottom:4px"><i>${tie ? '🤝' : me.score === best && best > 0 ? '👑' : '🎨'}</i><b>${tie ? 'IT’S A TIE!' : me.score === best && best > 0 ? 'YOU WIN!' : 'GOOD GAME!'}</b></div>${scoresHTML(v)}<div id="phShare"></div>`;
     shareInto($('phShare'), v);
     const ref = `${v.code}-${v.gameNo}`;
     if (paidOnce !== ref && window.CapraWallet) { paidOnce = ref; CapraWallet.earn('sketchy', 'game', ref); if (me.score === best && best > 0) CapraWallet.earn('sketchy', 'win', ref); }
@@ -289,7 +318,7 @@ function shareInto(box, v) {
   const sorted = [...v.players].sort((a, b) => b.score - a.score), best = sorted[0] ? sorted[0].score : 0;
   const lines = sorted.map((p) => `${p.score === best && best > 0 ? '👑 ' : ''}${p.name} ${p.score}`);
   const grid = (v.log || []).map((l) => (l.got ? '🟩' : '🟥')).join('');
-  const text = CapraShare.text({ emoji: '✏️', game: 'Sketchy', sub: deckOf(v.deck).name, lines, grid: grid ? [grid] : [] });
+  const text = CapraShare.text({ emoji: '✏️', game: 'Sketchy', sub: v.mode === 'duel' ? `Head to Head · ${deckOf(v.deck).name}` : deckOf(v.deck).name, lines, grid: grid ? [grid] : [] });
   box.innerHTML = '<lab-text-share></lab-text-share>';
   box.firstChild.set({ emoji: '✏️', title: 'Sketchy', text, url: `${location.origin}/sketchy/` });
 }

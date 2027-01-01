@@ -5,7 +5,7 @@
 //   POST /rooms/:code                             the room as this seat sees it
 //   POST /rooms/:code/join      { name }          a phone joins (or comes back with its seat)
 //   POST /rooms/:code/settings  { deck, rounds }  screen, in the lobby or after a game
-//   POST /rooms/:code/start                       screen: the first round (3+ players)
+//   POST /rooms/:code/start                       screen: the first round (2 players: head to head; 3+: the party game)
 //   POST /rooms/:code/draw      { slot, strokes } a drawer sends a drawing; the last one in starts the reveal
 //   POST /rooms/:code/reveal                      screen: show the drawings (everyone's in, or the clock ran out)
 //   POST /rooms/:code/guess     { text }          the guesser types a guess (it shows on the screen)
@@ -17,9 +17,12 @@
 //   POST /rooms/:code/drawings                    this round's drawings, once they're revealed
 //
 // Nobody sees the saying until the screen shows it: a drawer's phone gets only its own word, the guesser's nothing,
-// the screen the shape of the sentence. The sayings live here (phrases.mjs), never in the page.
+// the screen the sentence with its drawings and, between them, the words nobody draws (JC, Dec 31 2026: "Sketchy need
+// to show the actual words in between"). The sayings live here (phrases.mjs), never in the page.
+// Two players (JC, Dec 31 2026): head to head. The host at the screen guesses; the two take turns drawing both words
+// of a phrase (DUEL), five turns each, and a phrase the host gets is one for the player who drew it.
 // Store `sketchy`: r/<CODE> rooms (12 hours), d/<CODE>/<game>/<round>/<pid>-<slot> drawings.
-import { MIN_PLAYERS, MAX_PLAYERS, NAME_MAX, GUESS_MAX, DRAW_MS, POINTS, ROUNDS, DECKS, cleanStrokes, pieces, plain } from '../shared/rules.mjs';
+import { MIN_PLAYERS, PARTY_MIN, MAX_PLAYERS, NAME_MAX, GUESS_MAX, DRAW_MS, POINTS, ROUNDS, DUEL, DECKS, cleanStrokes, pieces, plain } from '../shared/rules.mjs';
 import { PHRASES } from './phrases.mjs';
 import { mutate } from '../../no-cap/server/store.js';
 import { tidy } from '../../classified/server/filter.mjs';
@@ -47,18 +50,42 @@ export function createApi({ store, clock = () => Date.now(), random = Math.rando
   const needScreen = (room, seat) => { if (!isScreen(room, seat)) fail(403, 'Only the screen can do that.'); };
 
   // A saying for this many drawers: as many words to draw as there are drawers (up to 6), one not used yet.
-  function pickSaying(room, drawers) {
+  // exact (head to head): exactly that many if the deck still has one, else a longer one (trimDraws shows the rest).
+  const drawCount = (s) => pieces(s).filter((p) => p.draw).length;
+  const pickOne = (a) => a[Math.floor(random() * a.length)];
+  function pickSaying(room, drawers, exact = false) {
     const pool = room.deck === 'mixed' ? Object.values(PHRASES).flat() : PHRASES[room.deck] || PHRASES.sayings;
     const fresh = pool.filter((s) => !room.used.includes(s));
     const list = fresh.length ? fresh : pool;
     const want = Math.min(drawers, 6);
+    if (exact) {
+      const fit = list.filter((s) => drawCount(s) === want), more = list.filter((s) => drawCount(s) > want);
+      return pickOne(fit.length ? fit : more.length ? more : list);
+    }
     for (let k = want; k >= 2; k--) {
       const fit = list.filter((s) => pieces(s).filter((p) => p.draw).length === k);
       if (fit.length && (k === want || k <= want - 1)) return fit[Math.floor(random() * fit.length)];
     }
     return list[Math.floor(random() * list.length)];
   }
+  // keep k of a saying's words to draw (in order); the others show on the screen like the words in between
+  function trimDraws(slots, k) {
+    const idx = slots.map((s, i) => (s.draw ? i : -1)).filter((i) => i >= 0);
+    if (idx.length <= k) return slots;
+    const keep = new Set(shuffle([...idx]).slice(0, k));
+    return slots.map((s, i) => (s.draw && !keep.has(i) ? { gap: s.draw } : s));
+  }
+  function beginDuel(room) {
+    const drawer = room.duo[(room.round - 1) % 2];
+    const saying = pickSaying(room, DUEL.words, true);
+    room.used.push(saying);
+    const slots = trimDraws(pieces(saying), DUEL.words), drawSlots = slots.map((s, i) => (s.draw ? i : -1)).filter((i) => i >= 0);
+    const assign = drawSlots.map((slot) => ({ slot, pid: drawer }));
+    room.cur = { saying, slots, assign, guesser: 'screen', drawer, startAt: clock(), deadline: clock() + DRAW_MS * drawSlots.length, done: {}, guess: '', got: null };
+    room.phase = 'draw';
+  }
   function beginRound(room) {
+    if (room.mode === 'duel') return beginDuel(room);
     const n = room.players.length;
     const guesser = room.players[(room.round - 1) % n];
     const drawers = shuffle(room.players.filter((p) => p !== guesser).map((p) => p.pid));
@@ -76,8 +103,9 @@ export function createApi({ store, clock = () => Date.now(), random = Math.rando
   function view(room, seat) {
     const screen = isScreen(room, seat), me = screen ? null : playerOf(room, seat);
     const cur = room.cur, later = LATER.includes(room.phase);
+    const mode = room.phase === 'lobby' ? (room.players.length === 2 ? 'duel' : 'party') : room.mode || 'party';
     const v = {
-      code: room.code, phase: room.phase, deck: room.deck, rounds: room.rounds, round: room.round, roundsTotal: room.roundsTotal, gameNo: room.gameNo, now: clock(),
+      code: room.code, phase: room.phase, mode, deck: room.deck, rounds: room.rounds, round: room.round, roundsTotal: room.roundsTotal, gameNo: room.gameNo, now: clock(),
       me: screen ? 'screen' : me ? me.pid : null,
       players: room.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score,
         guesser: !!cur && cur.guesser === p.pid && room.phase !== 'lobby',
@@ -86,8 +114,8 @@ export function createApi({ store, clock = () => Date.now(), random = Math.rando
       log: room.phase === 'final' || room.phase === 'scored' ? room.log : [],
     };
     if (cur && room.phase !== 'lobby') {
-      v.deadline = cur.deadline; v.guesser = cur.guesser;
-      v.board = room.phase === 'draw' ? null : cur.slots.map((s, i) => (s.draw ? { i, draw: true, by: cur.assign.filter((a) => a.slot === i).map((a) => a.pid), word: later ? s.draw : undefined } : { i, gap: true, word: later ? s.gap : undefined }));
+      v.deadline = cur.deadline; v.guesser = cur.guesser; v.drawer = cur.drawer || null;
+      v.board = room.phase === 'draw' ? null : cur.slots.map((s, i) => (s.draw ? { i, draw: true, by: cur.assign.filter((a) => a.slot === i).map((a) => a.pid), word: later ? s.draw : undefined } : { i, gap: true, word: s.gap }));
       v.mine = me && (room.phase === 'draw' || room.phase === 'reveal') ? cur.assign.filter((a) => a.pid === me.pid).map((a) => ({ slot: a.slot, word: cur.slots[a.slot].draw, done: !!cur.done[`${a.pid}:${a.slot}`] })) : [];
       v.guess = room.phase === 'draw' ? '' : cur.guess;
       v.saying = later ? plain(cur.saying) : null;
@@ -135,10 +163,12 @@ export function createApi({ store, clock = () => Date.now(), random = Math.rando
       const res = await mutate(store, roomKey(code), (room) => {
         needScreen(room, body.seat);
         if (room.phase !== 'lobby' && room.phase !== 'final') fail(409, 'A game is already going.');
-        if (room.players.length < MIN_PLAYERS) fail(409, `Sketchy needs ${MIN_PLAYERS} players: a guesser and two to draw.`);
+        if (room.players.length < MIN_PLAYERS) fail(409, 'Sketchy needs at least 2 players.');
         if (room.phase === 'final') room.gameNo++;
         for (const p of room.players) p.score = 0;
-        room.log = []; room.round = 1; room.roundsTotal = room.players.length * ROUNDS[room.rounds];
+        room.mode = room.players.length === 2 ? 'duel' : 'party';
+        room.duo = room.mode === 'duel' ? room.players.map((p) => p.pid) : null;
+        room.log = []; room.round = 1; room.roundsTotal = room.mode === 'duel' ? DUEL.turns * 2 : room.players.length * ROUNDS[room.rounds];
         beginRound(room);
       });
       return view(res.data, body.seat);
@@ -185,6 +215,13 @@ export function createApi({ store, clock = () => Date.now(), random = Math.rando
         if (room.phase !== 'answer') return;
         const cur = room.cur, got = !!body.got;
         cur.got = got;
+        if (room.mode === 'duel') {   // head to head: a phrase the host gets is one for whoever drew it
+          const d = room.players.find((p) => p.pid === cur.drawer);
+          if (got && d) d.score += 1;
+          room.log.push({ round: room.round, guesser: '', drawer: d ? d.name : '', saying: plain(cur.saying), got, guess: '' });
+          room.phase = 'scored';
+          return;
+        }
         if (got) {
           const g = room.players.find((p) => p.pid === cur.guesser); if (g) g.score += POINTS.guesser;
           const drew = new Set(cur.assign.filter((a) => cur.done[`${a.pid}:${a.slot}`]).map((a) => a.pid));
@@ -200,7 +237,8 @@ export function createApi({ store, clock = () => Date.now(), random = Math.rando
       const res = await mutate(store, roomKey(code), (room) => {
         needScreen(room, body.seat);
         if (room.phase !== 'scored') return;
-        if (room.round >= room.roundsTotal || room.players.length < MIN_PLAYERS) { room.phase = 'final'; return; }
+        const short = room.mode === 'duel' ? !room.duo.every((pid) => room.players.some((p) => p.pid === pid)) : room.players.length < PARTY_MIN;
+        if (room.round >= room.roundsTotal || short) { room.phase = 'final'; return; }
         room.round++; beginRound(room);
       });
       return view(res.data, body.seat);

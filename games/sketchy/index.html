@@ -107,7 +107,15 @@
   .slot .wd { min-height: 1.3em; font-family: var(--display); font-size: clamp(18px, 2.2vw, 30px); letter-spacing: 0.04em; color: var(--yellow); }
   .slot.gap { align-self: center; }
   .slot.gap .blank { width: clamp(34px, 4vw, 60px); height: 10px; border-radius: 6px; background: rgba(255, 248, 236, 0.35); margin-bottom: calc(var(--pic, 200px) * 0.45); }
-  .slot.gap .wd { font-family: Inter, sans-serif; font-weight: 800; font-size: clamp(16px, 1.9vw, 26px); color: var(--paper); margin-bottom: calc(var(--pic, 200px) * 0.4); }
+  .slot.gap .wd { font-family: var(--display); font-weight: 400; font-size: clamp(22px, 2.6vw, 36px); letter-spacing: 0.03em; color: var(--paper); text-shadow: 2px 2px 0 var(--shadow); margin-bottom: calc(var(--pic, 200px) * 0.38); }
+  /* head to head (two players): the pair, side by side */
+  .duel { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; }
+  .duel-p { display: flex; align-items: center; gap: 10px; padding: 10px 18px 10px 10px; border-radius: 20px; background: var(--panel); border: 3px solid var(--shadow); font-weight: 800; font-size: 18px; }
+  .duel-p.on { border-color: var(--yellow); box-shadow: 0 0 0 3px var(--yellow); }
+  .duel-p .dot { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 22px; color: var(--ink); border: 2px solid var(--ink); }
+  .duel-p .n { font-family: var(--display); font-size: 40px; line-height: 1; color: var(--yellow); }
+  .duel-p small { font-size: 11px; letter-spacing: 0.12em; opacity: 0.7; }
+  .duel .vs { font-family: var(--display); font-size: 26px; opacity: 0.6; }
   .guessbub { justify-self: center; max-width: 900px; padding: 12px 20px; border-radius: 22px 22px 22px 6px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 5px 0 var(--shadow); font-size: clamp(18px, 2.4vw, 30px); font-weight: 800; text-align: center; }
   .guessbub small { display: block; font-size: 12px; letter-spacing: 0.14em; color: #7A4A9A; }
   .saying { text-align: center; font-family: var(--display); font-size: clamp(34px, 5vw, 70px); letter-spacing: 0.03em; line-height: 1; color: var(--paper); text-shadow: 3px 0 var(--pink), -3px 0 var(--cyan); }
@@ -184,12 +192,13 @@
         <svg viewBox="0 0 70 70" aria-hidden="true"><g transform="rotate(-38 35 35)"><rect x="12" y="27" width="40" height="16" rx="3" fill="#FFD23F" stroke="#120E18" stroke-width="3.5"/><rect x="44" y="27" width="10" height="16" fill="#FF8FB8" stroke="#120E18" stroke-width="3.5"/><path d="M12 27 L1 35 L12 43 Z" fill="#F5D7A8" stroke="#120E18" stroke-width="3.5" stroke-linejoin="round"/><path d="M5 32.5 L1 35 L5 37.5 Z" fill="#120E18"/></g><path d="M8 62 q8 -8 14 0 t14 0 t14 0" fill="none" stroke="#29D3F0" stroke-width="3.5" stroke-linecap="round"/></svg>
         <h1>SKETCHY</h1>
       </div>
-      <p class="tag">Everybody draws one word of a saying. Nobody knows the whole thing. The guesser watches the drawings show up one by one and has to work it out.</p>
+      <p class="tag">Everybody draws one word of a saying. Nobody knows the whole thing. The guesser watches the drawings show up one by one, with the other words in between, and has to work it out.</p>
       <ol class="steps">
         <li>One screen hosts: share it on a call or put it on the TV.</li>
         <li>Everyone joins on their phone with the room code.</li>
         <li>Each round one player guesses and everyone else draws their secret word.</li>
-        <li>The drawings appear in order on the screen. Can the guesser name the saying?</li>
+        <li>The drawings appear in order on the screen, with the other words in between. Can the guesser name the saying?</li>
+        <li>Just two players? Head to head: the host guesses, you take turns drawing, most phrases wins.</li>
       </ol>
     </div>
     <div class="col">
@@ -197,7 +206,7 @@
         <button class="bigchoice hostc" id="hostBtn" type="button"><i>📺</i><span><b>HOST ON THIS SCREEN</b><small>The laptop or TV everyone watches</small></span></button>
         <button class="bigchoice" id="joinBtn" type="button"><i>📱</i><span><b>JOIN WITH A CODE</b><small>Draw and guess on your phone</small></span></button>
       </div>
-      <p class="note">3 to 12 players. The screen doesn’t play; whoever runs it can join on their phone too.</p>
+      <p class="note">2 to 12 players. The screen doesn’t play; whoever runs it can join on their phone too (or, with two players, guess).</p>
     </div>
   </div>
 </section>
@@ -216,6 +225,7 @@
         <button type="button" data-r="once" aria-pressed="true">Everyone guesses once</button>
         <button type="button" data-r="twice" aria-pressed="false">Everyone guesses twice</button>
       </div>
+      <p class="note">Two players always play head to head: five turns each.</p>
       <button class="btn big" id="openBtn" type="button">OPEN THE ROOM ▸</button>
       <p class="err" id="hostErr"></p>
     </div>
@@ -256,11 +266,12 @@
     <h2 id="helpTitle">How to play Sketchy</h2>
     <ol>
       <li>Open Sketchy on the screen everyone can see and tap <b>Host on this screen</b>. Share that screen on your call, or put it on the TV.</li>
-      <li>Everyone else taps <b>Join with a code</b> on their phone. 3 to 12 players.</li>
+      <li>Everyone else taps <b>Join with a code</b> on their phone. 2 to 12 players.</li>
       <li>Each round one player is the <b>guesser</b>. Everyone else gets one secret word from a saying and draws it. No letters or numbers, no showing your phone!</li>
-      <li>When the drawings are in, the screen shows them one by one, in order, with blanks for the other words.</li>
+      <li>When the drawings are in, the screen shows them one by one, in order, with the other words of the saying in between.</li>
       <li>The guesser says (or types) the saying. The host shows the answer and taps whether they got it.</li>
       <li>Got it: 2 points for the guesser and 1 for every artist. Then the guesser changes and the next round starts.</li>
+      <li><b>Two players: head to head.</b> The host at the screen guesses. Each turn one player draws two words of a phrase, then the other. Five turns each; whoever has more phrases the host got wins.</li>
     </ol>
     <button class="btn" id="helpClose" type="button">Got it</button>
   </div>
