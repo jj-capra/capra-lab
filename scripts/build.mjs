@@ -167,6 +167,15 @@ async function buildWordChain() {
   console.log('built public/word-chain/');
 }
 
+/* Freeze Frame: a page, the movies and the rules, no server (Dec 31 2026) */
+async function buildFreezeFrame() {
+  const game = path.join(ROOT, 'games', 'freeze-frame'), out = path.join(ROOT, 'public', 'freeze-frame');
+  await fs.rm(out, { recursive: true, force: true });
+  await fs.mkdir(out, { recursive: true });
+  for (const f of ['index.html', 'game.js', 'logic.mjs', 'movies.mjs']) await fs.copyFile(path.join(game, f), path.join(out, f));
+  console.log('built public/freeze-frame/');
+}
+
 /* Puzzled Spin: a page and the puzzle maker, no server (Nov 12 2026) */
 async function buildPuzzledSpin() {
   const game = path.join(ROOT, 'games', 'puzzled-spin'), out = path.join(ROOT, 'public', 'puzzled-spin');
@@ -299,3 +308,4 @@ await buildBallIQ();
 await buildSketchy();
 await buildYouToast();
 await buildWordChain();
+await buildFreezeFrame();

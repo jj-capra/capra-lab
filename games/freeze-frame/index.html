@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="/lab/fill.js"></script>
+<title>Freeze Frame · Capra Lab</title>
+<meta name="description" content="One frozen moment from a movie. Name it on the frame alone for 15 points, with the star's name for 10, with the year for 5. A Capra Lab original.">
+<meta name="theme-color" content="#16141F">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Capra Lab">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #120E18; --night: #16141F; --panel: #221B2E; --panel-2: #2C2340; --paper: #FFF8EC; --cream: #FBEFD5;
+    --yellow: #FFD23F; --gold: #F2B33D; --red: #E8433A; --cyan: #29D3F0; --pink: #FF5FA2;
+    --right: #5BE38A; --wrong: #FF5A5A; --shadow: #05030A;
+    --display: Bangers, Impact, "Arial Narrow Bold", system-ui, sans-serif;
+    --sl: env(safe-area-inset-left); --sr: env(safe-area-inset-right); --st: env(safe-area-inset-top); --sb: env(safe-area-inset-bottom);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  html, body { height: 100%; }
+  body { margin: 0; background-color: var(--night); background-image: radial-gradient(rgba(255, 248, 236, 0.07) 1px, transparent 1.6px); background-size: 9px 9px;
+    color: var(--paper); font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .screen { min-height: 100vh; min-height: var(--lab-h, 100dvh); display: flex; flex-direction: column; }
+  .wrap { width: 100%; max-width: 620px; margin: 0 auto; }
+  .col { display: contents; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(var(--st) + 10px) max(16px, var(--sr)) 6px max(16px, var(--sl)); }
+  .bar-right { display: flex; align-items: center; gap: 8px; flex: none; }
+  .round-btn { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 2px solid var(--shadow); padding: 0; font-family: var(--display); font-size: 22px; line-height: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--panel); border: 2px solid var(--shadow); font-size: 12px; font-weight: 800; letter-spacing: 0.1em; }
+  .body { flex: 1; display: grid; align-content: start; gap: 16px; padding: 6px max(16px, var(--sr)) calc(var(--sb) + 22px - var(--lab-gap, 0px)) max(16px, var(--sl)); }
+  .label { margin: 0 0 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.16em; color: rgba(255, 248, 236, 0.7); }
+  .note { margin: 0; font-size: 13px; font-weight: 600; color: rgba(255, 248, 236, 0.68); line-height: 1.4; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; padding: 10px 22px; border-radius: 16px; background: var(--yellow); color: var(--ink);
+    border: 3px solid var(--ink); box-shadow: 4px 5px 0 var(--shadow); font-size: 18px; font-weight: 800; letter-spacing: 0.02em; text-decoration: none; }
+  .btn:active { transform: translate(2px, 3px); box-shadow: 2px 2px 0 var(--shadow); }
+  .btn.big { min-height: 62px; font-family: var(--display); font-weight: 400; font-size: 28px; letter-spacing: 0.05em; width: 100%; }
+  .btn.alt { background: var(--panel-2); color: var(--paper); border-color: var(--shadow); }
+  .btn:disabled { opacity: 0.5; }
+
+  /* ---------- home ---------- */
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo svg { width: 64px; height: 64px; flex: none; transform: rotate(-6deg); }
+  .logo h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(50px, 14vw, 80px); line-height: 0.86; letter-spacing: 0.04em; text-shadow: 3px 0 var(--red), -3px 0 var(--cyan); transform: rotate(-3deg); }
+  .tag { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.45; }
+  .ladder { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .rung { padding: 10px 8px; border-radius: 14px; background: var(--panel); border: 2px solid var(--shadow); text-align: center; }
+  .rung b { display: block; font-family: var(--display); font-weight: 400; font-size: 30px; color: var(--yellow); line-height: 1; }
+  .rung span { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; }
+  .decks { display: grid; gap: 9px; }
+  .deck { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 16px; border: 2px solid var(--shadow); background: var(--panel); text-align: left; }
+  .deck i { font-style: normal; font-size: 28px; }
+  .deck b { display: block; font-family: var(--display); font-weight: 400; font-size: 22px; letter-spacing: 0.04em; }
+  .deck span span { font-size: 13px; font-weight: 600; opacity: 0.75; }
+  .deck[aria-pressed="true"] { background: var(--yellow); color: var(--ink); border-color: var(--ink); box-shadow: 4px 5px 0 var(--shadow); }
+  .players { display: grid; gap: 8px; }
+  .prow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .prow input, .guess input { width: 100%; min-height: 52px; padding: 0 14px; border-radius: 14px; border: 3px solid var(--ink); background: var(--paper); color: var(--ink); font: 800 17px Inter, sans-serif; }
+  .prow button { width: 52px; border-radius: 14px; border: 2px solid var(--shadow); background: var(--panel); font-size: 18px; }
+  .add { justify-self: start; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 2px dashed rgba(255, 248, 236, 0.4); background: none; font-size: 14px; font-weight: 800; }
+
+  /* ---------- the frame: a strip of film with the moment written on it ---------- */
+  .film { position: relative; padding: 22px 14px; border-radius: 10px; background: #0B0910; border: 3px solid var(--ink); box-shadow: 6px 7px 0 var(--shadow); }
+  .film::before, .film::after { content: ""; position: absolute; left: 10px; right: 10px; height: 10px;
+    background: repeating-linear-gradient(90deg, rgba(255, 248, 236, 0.85) 0 12px, transparent 12px 24px); border-radius: 2px; }
+  .film::before { top: 6px; } .film::after { bottom: 6px; }
+  .still { position: relative; min-height: 190px; display: grid; align-content: center; gap: 10px; padding: 18px 18px 20px; border-radius: 6px;
+    background: radial-gradient(ellipse at 50% 40%, #FFFDF5, var(--cream) 70%, #EAD9B4); color: var(--ink); overflow: hidden; }
+  .still::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(rgba(18, 14, 24, 0.09) 1px, transparent 1.4px); background-size: 6px 6px; }
+  .still .tagline { display: flex; align-items: center; gap: 8px; font-family: var(--display); font-size: 18px; letter-spacing: 0.08em; color: var(--red); }
+  .still .tagline svg { width: 18px; height: 18px; fill: var(--red); }
+  .still .txt { margin: 0; font-size: clamp(20px, 5.4vw, 27px); font-weight: 800; line-height: 1.3; }
+  .still.shake { animation: shake 0.42s; }
+  @keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+
+  .turn { text-align: center; font-family: var(--display); font-size: 26px; letter-spacing: 0.05em; color: var(--yellow); }
+  .hints { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hint { padding: 9px 12px; border-radius: 14px; background: var(--panel); border: 2px dashed rgba(255, 248, 236, 0.28); }
+  .hint small { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.14em; opacity: 0.7; }
+  .hint b { display: block; font-size: 17px; font-weight: 800; min-height: 1.3em; }
+  .hint.on { border-style: solid; border-color: var(--yellow); background: var(--panel-2); }
+  .hint.on b { animation: pop 0.38s cubic-bezier(.2, 1.6, .4, 1); }
+  @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .worth { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .worth b { font-family: var(--display); font-weight: 400; font-size: 26px; color: var(--yellow); letter-spacing: 0.04em; }
+  .worth span { font-size: 13px; font-weight: 700; opacity: 0.8; }
+  .guess { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .guess .btn { min-height: 52px; padding: 0 18px; font-family: var(--display); font-weight: 400; font-size: 22px; }
+  .sugg { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); display: grid; gap: 4px; padding: 6px; border-radius: 14px; background: var(--paper); border: 3px solid var(--ink); box-shadow: 4px 5px 0 var(--shadow); z-index: 5; }
+  .sugg button { text-align: left; padding: 10px 12px; border: 0; border-radius: 10px; background: none; color: var(--ink); font-size: 16px; font-weight: 800; }
+  .sugg button:hover, .sugg button:focus-visible { background: #F3E4C2; }
+  .feedback { min-height: 1.3em; margin: 0; text-align: center; font-size: 15px; font-weight: 800; }
+  .feedback.bad { color: var(--wrong); } .feedback.good { color: var(--right); }
+  .pass { justify-self: center; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--shadow); background: var(--panel); font-size: 14px; font-weight: 800; }
+
+  .reveal { display: grid; gap: 10px; padding: 16px; border-radius: 18px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 5px 6px 0 var(--shadow); text-align: center; }
+  .reveal .res { font-family: var(--display); font-size: 34px; letter-spacing: 0.04em; line-height: 1; }
+  .reveal .res.good { color: #1E9A4C; } .reveal .res.miss { color: var(--red); }
+  .reveal h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(30px, 8vw, 44px); letter-spacing: 0.03em; line-height: 1; }
+  .reveal .meta { font-size: 15px; font-weight: 800; }
+  .scores { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+  .score { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: #F3E4C2; font-size: 13px; font-weight: 800; }
+  .reveal small { font-size: 11px; font-weight: 700; opacity: 0.6; }
+
+  /* ---------- the final ---------- */
+  .board { display: grid; gap: 8px; }
+  .board .row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--panel); border: 2px solid var(--shadow); font-size: 18px; font-weight: 800; }
+  .board .row.top { background: var(--yellow); color: var(--ink); border-color: var(--ink); }
+  .board .row small { display: block; font-size: 15px; letter-spacing: 0.08em; }
+  .board .row b { font-family: var(--display); font-weight: 400; font-size: 28px; }
+  .big-title { margin: 0; text-align: center; font-family: var(--display); font-weight: 400; font-size: clamp(44px, 12vw, 70px); letter-spacing: 0.04em; line-height: 0.95; color: var(--yellow); text-shadow: 3px 3px 0 var(--shadow); }
+
+  .sheet { position: fixed; inset: 0 0 auto; height: var(--lab-h, 100%); z-index: 50; display: grid; place-items: end center; background: rgba(5, 3, 10, 0.62); padding: 0 max(12px, var(--sr)) calc(var(--sb) + 12px - var(--lab-gap, 0px)) max(12px, var(--sl)); }
+  .sheet-card { width: 100%; max-width: 560px; max-height: calc(var(--lab-h, 100dvh) - var(--st) - 40px); overflow: auto; padding: 20px; border-radius: 22px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 6px 7px 0 var(--shadow); }
+  .sheet-card h2 { margin: 0 0 10px; font-family: var(--display); font-weight: 400; font-size: 32px; letter-spacing: 0.04em; }
+  .sheet-card ol { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 8px; font-size: 15px; font-weight: 600; line-height: 1.4; }
+
+  /* ---------- sideways (a phone mirrored to the TV): the frame as tall as the screen, the guessing beside it ---------- */
+  @media (orientation: landscape) and (min-width: 600px) {
+    .wrap { max-width: 1180px; }
+    .col { display: grid; gap: 14px; align-content: start; min-width: 0; }
+    #home .body, #final .body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; align-items: start; }
+    #play .body { grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); column-gap: 22px; align-items: stretch; }
+    #play .film { display: grid; }
+    #play .still { min-height: calc(var(--lab-h, 100dvh) - var(--st) - var(--sb) - 110px); }
+    .still .txt { font-size: clamp(22px, 3.1vw, 40px); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ HOME ============ -->
+<section class="screen" id="home">
+  <header class="bar wrap">
+    <capra-lab-chip></capra-lab-chip>
+    <div class="bar-right"><button class="round-btn" id="helpBtn" type="button" aria-label="How to play">?</button></div>
+  </header>
+  <div class="body wrap">
+    <div class="col">
+      <div class="logo">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="10" width="56" height="44" rx="5" fill="#0B0910" stroke="#120E18" stroke-width="3"/><rect x="11" y="18" width="42" height="28" rx="3" fill="#FBEFD5"/><g fill="#FFF8EC"><rect x="8" y="12" width="5" height="4" rx="1"/><rect x="18" y="12" width="5" height="4" rx="1"/><rect x="28" y="12" width="5" height="4" rx="1"/><rect x="38" y="12" width="5" height="4" rx="1"/><rect x="48" y="12" width="5" height="4" rx="1"/><rect x="8" y="48" width="5" height="4" rx="1"/><rect x="18" y="48" width="5" height="4" rx="1"/><rect x="28" y="48" width="5" height="4" rx="1"/><rect x="38" y="48" width="5" height="4" rx="1"/><rect x="48" y="48" width="5" height="4" rx="1"/></g><rect x="25" y="24" width="5" height="16" rx="1.5" fill="#E8433A"/><rect x="34" y="24" width="5" height="16" rx="1.5" fill="#E8433A"/></svg>
+        <h1>FREEZE<br>FRAME</h1>
+      </div>
+      <p class="tag">One frozen moment from a movie. Can you name it?</p>
+      <div class="ladder" aria-label="Points">
+        <div class="rung"><b>15</b><span>THE FRAME ALONE</span></div>
+        <div class="rung"><b>10</b><span>+ THE STAR</span></div>
+        <div class="rung"><b>5</b><span>+ THE YEAR</span></div>
+      </div>
+      <p class="note">Every movie is rated 6.0 or better on IMDb and 70% or better on Rotten Tomatoes.</p>
+    </div>
+    <div class="col">
+      <div><p class="label">PICK A GENRE</p><div class="decks" id="decks"></div></div>
+      <div><p class="label">WHO’S PLAYING?</p><div class="players" id="players"></div>
+        <button class="add" id="addBtn" type="button" style="margin-top:8px">+ Add a player</button>
+        <p class="note" id="lenNote" style="margin-top:8px"></p></div>
+      <button class="btn big" id="startBtn" type="button">ROLL FILM ▸</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PLAY ============ -->
+<section class="screen" id="play" hidden>
+  <header class="bar wrap">
+    <button class="round-btn" id="quitBtn" type="button" aria-label="Quit">✕</button>
+    <span class="pill" id="prog"></span>
+    <span class="pill" id="scoreChip"></span>
+  </header>
+  <div class="body wrap">
+    <div class="col">
+      <div class="turn" id="turn" hidden></div>
+      <div class="film"><div class="still" id="still"><div class="tagline"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="4" height="14" rx="1"/><rect x="12" y="3" width="4" height="14" rx="1"/></svg><span id="frameNo">FREEZE FRAME</span></div><p class="txt" id="frameTxt"></p></div></div>
+    </div>
+    <div class="col">
+      <div class="hints">
+        <div class="hint" id="hStar"><small>⭐ STARRING</small><b id="hStarTxt">?</b></div>
+        <div class="hint" id="hYear"><small>📅 YEAR</small><b id="hYearTxt">?</b></div>
+      </div>
+      <div id="asking">
+        <div class="worth" style="margin-bottom:10px"><b id="worth"></b><span id="worthWhy"></span></div>
+        <form class="guess" id="guessForm" autocomplete="off">
+          <div class="sugg" id="sugg" hidden></div>
+          <input id="guessIn" maxlength="80" placeholder="Name the movie" autocapitalize="words" enterkeyhint="go" aria-label="Your guess">
+          <button class="btn" type="submit">GUESS</button>
+        </form>
+        <p class="feedback" id="feedback" style="margin-top:8px"></p>
+        <div style="display:grid;margin-top:4px"><button class="pass" id="passBtn" type="button">I don’t know · show a hint</button></div>
+      </div>
+      <div class="reveal" id="reveal" hidden></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FINAL ============ -->
+<section class="screen" id="final" hidden>
+  <header class="bar wrap"><button class="round-btn" id="homeBtn" type="button" aria-label="Home">✕</button></header>
+  <div class="body wrap">
+    <div class="col"><h2 class="big-title" id="finalTitle">THAT’S A WRAP!</h2><div class="board" id="board"></div></div>
+    <div class="col"><div id="share"></div><button class="btn big" id="againBtn" type="button">ROLL IT AGAIN ▸</button><button class="btn alt" id="newBtn" type="button">New game</button></div>
+  </div>
+</section>
+
+<div class="sheet" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="sheet-card">
+    <h2 id="helpTitle">How to play Freeze Frame</h2>
+    <ol>
+      <li>Pick a genre and who’s playing. On your own you get 10 frames; with two to six players you take turns, 5 frames each.</li>
+      <li>Each frame is one moment from a movie, written out like a paused scene. Type the movie’s name (it suggests titles as you type).</li>
+      <li>Right on the frame alone: <b>15 points</b>. Wrong? You get an actor from the lead cast, and it’s worth <b>10</b>.</li>
+      <li>Still wrong? You get the year it came out, worth <b>5</b>. Miss that too and it’s 0, and the answer shows.</li>
+      <li>Most points wins. Every movie is rated 6.0 or better on IMDb and 70% or better on Rotten Tomatoes.</li>
+    </ol>
+    <button class="btn" id="helpClose" type="button">Got it</button>
+  </div>
+</div>
+
+<script src="/lab/chip.js" defer></script>
+<script src="/lab/share.js" defer></script>
+<script src="/lab/wallet.js" type="module"></script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

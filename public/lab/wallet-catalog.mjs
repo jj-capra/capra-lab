@@ -34,6 +34,7 @@ export const EARN = {
   'puzzled-spin':    { name: 'Puzzled Spin', run: { amber: 20, why: 'a run of five' }, clear: { shards: 1, why: 'all five solved' } },
   'tough-sleddin':   { name: 'Tough Sleddin', run: { amber: 20, why: 'all three winter worlds sledded' }, best: { shards: 1, why: 'a new best total' } },
   'word-chain':      { name: 'Word Chain', chain: { amber: 20, why: 'a chain linked' }, clean: { shards: 1, why: 'a chain with no misses' } },
+  'freeze-frame':    { name: 'Freeze Frame', game: { amber: 20, why: 'a game of frames' }, perfect: { shards: 1, why: 'every frame on the first try' } },
   'color-by-numbers': { name: 'Color by Numbers', picture: { amber: 20, why: 'a finished picture' }, masterpiece: { shards: 1, why: 'a Paintbrush or Stained Glass picture' } },
   'sketchy':         { name: 'Sketchy', game: { amber: 25, why: 'a game with friends' }, win: { shards: 1, why: 'the top score' } },
   'ball-iq':         { name: 'Ball IQ', level: { amber: 20, why: 'a level played' }, perfect: { shards: 1, why: 'a perfect level (once per level)' } },
