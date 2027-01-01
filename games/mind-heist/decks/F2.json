@@ -1,0 +1,179 @@
+[
+  {
+    "id": "descendants-in-disney",
+    "blurb": "Descendants, today's Disney shows, and 90s and 2000s Disney movies",
+    "categories": [
+      {
+        "name": "Descendants",
+        "questions": [
+          {
+            "value": 100,
+            "q": "In Descendants, Mal is the daughter of which villain?",
+            "options": [
+              "Ursula",
+              "Maleficent",
+              "Cruella de Vil",
+              "The Evil Queen"
+            ],
+            "answer": 1,
+            "fact": "In Descendants 3, Mal finds out her dad is Hades, the ruler of the underworld from Hercules.",
+            "src": "Wikipedia Descendants 3: Hades revealed as Mal's father; Mal daughter of Maleficent (List of Descendants characters)."
+          },
+          {
+            "value": 200,
+            "q": "In Descendants, what is the name of the island where the villains and their kids live?",
+            "options": [
+              "Neverland",
+              "Auradon",
+              "Isle of the Lost",
+              "Wonderland"
+            ],
+            "answer": 2,
+            "fact": "A magic barrier kept the villains on the island until Mal replaced it with a bridge in Descendants 3.",
+            "src": "Wikipedia Descendants (franchise): villains exiled to the Isle of the Lost behind a barrier; Wikipedia Descendants 3: Mal replaces the barrier with a bridge."
+          },
+          {
+            "value": 300,
+            "q": "In Descendants: The Rise of Red (2024), Red is the daughter of which villain?",
+            "options": [
+              "Cruella de Vil",
+              "Maleficent",
+              "Ursula",
+              "Queen of Hearts"
+            ],
+            "answer": 3,
+            "fact": "Red and Chloe, Cinderella's daughter, came back in Descendants: Wicked Wonderland in July 2026.",
+            "src": "Wikipedia Descendants: The Rise of Red (2024): Red, daughter of the Queen of Hearts; Chloe Charming, daughter of Cinderella. disneyplus.com Wicked Wonderland article: premiered July 16 2026 on Disney Channel, July 17 on Disney+; Kylie Cantrall (Red) and Malia Baker (Chloe) return."
+          },
+          {
+            "value": 400,
+            "q": "Carlos, son of Cruella de Vil, has a dog who learns to talk. What is the dog's name?",
+            "options": [
+              "Dude",
+              "Pongo",
+              "Buddy",
+              "Bolt"
+            ],
+            "answer": 0,
+            "fact": "Dude starts talking in Descendants 2, and comedian Bobby Moynihan is his voice.",
+            "src": "Wikipedia Descendants 3: Dude, Carlos' dog, voiced by Bobby Moynihan, gained the power of speech in Descendants 2."
+          }
+        ]
+      },
+      {
+        "name": "Today's Disney",
+        "questions": [
+          {
+            "value": 100,
+            "q": "In Jessie, Jessie leaves Texas to become a nanny in which city?",
+            "options": [
+              "Los Angeles",
+              "New York City",
+              "Chicago",
+              "Miami"
+            ],
+            "answer": 1,
+            "fact": "The Ross family's pet lizard, Mr. Kipling, is about seven feet long and later turns out to be a girl.",
+            "src": "Wikipedia Jessie (2011 TV series): Jessie leaves a military base in Texas for New York City; Mr. Kipling, a seven-foot Asian water monitor lizard later revealed to be female."
+          },
+          {
+            "value": 200,
+            "q": "In the Jessie spinoff Bunk'd, Emma, Ravi and Zuri spend the summer where?",
+            "options": [
+              "On a cruise ship",
+              "At a ski lodge",
+              "At boarding school",
+              "At summer camp"
+            ],
+            "answer": 3,
+            "fact": "Camp Kikiwaka is in Maine, and it's where the kids' parents met as teenagers.",
+            "src": "Apple TV Bunk'd description: Emma, Ravi and Zuri spend the summer at Maine's Camp Kikiwaka, where their parents met when they were teenagers."
+          },
+          {
+            "value": 300,
+            "q": "Which actor played Luke in Jessie and Carlos in Descendants?",
+            "options": [
+              "Cameron Boyce",
+              "Booboo Stewart",
+              "Karan Brar",
+              "Mitchell Hope"
+            ],
+            "answer": 0,
+            "fact": "Dove Cameron, who played Mal, also played twin sisters on Disney Channel's Liv and Maddie.",
+            "src": "Wikipedia Jessie (2011 TV series): Cameron Boyce plays Luke Ross; Descendants casts: Boyce = Carlos, Booboo Stewart = Jay, Mitchell Hope = Ben; Karan Brar = Ravi in Jessie; Dove Cameron played Liv and Maddie Rooney."
+          },
+          {
+            "value": 400,
+            "q": "Wizards Beyond Waverly Place (2024) mostly follows which Russo, now all grown up?",
+            "options": [
+              "Alex",
+              "Max",
+              "Justin",
+              "Theresa"
+            ],
+            "answer": 2,
+            "fact": "Selena Gomez came back as Alex in the first episode, asking Justin to train a young wizard named Billie.",
+            "src": "TVLine premiere recap (Oct 29 2024): the show reintroduces Justin Russo (David Henrie); at Alex's request, Justin agrees to house and tutor a young wizard named Billie."
+          }
+        ]
+      },
+      {
+        "name": "90s and 2000s Disney",
+        "questions": [
+          {
+            "value": 100,
+            "q": "In High School Musical (2006), Troy Bolton is captain of which East High team?",
+            "options": [
+              "Football",
+              "Basketball",
+              "Baseball",
+              "Soccer"
+            ],
+            "answer": 1,
+            "fact": "It's set in Albuquerque, but it was filmed at a real school called East High in Salt Lake City.",
+            "src": "disneyplus.com HSM anniversary article: set at the fictional East High in Albuquerque, mostly filmed in Salt Lake City at a school really called East High; Troy is the Wildcats basketball team's golden boy (captain per Wikipedia)."
+          },
+          {
+            "value": 200,
+            "q": "In Lilo & Stitch (2002), Stitch is Experiment number what?",
+            "options": [
+              "626",
+              "525",
+              "316",
+              "808"
+            ],
+            "answer": 0,
+            "fact": "The movie takes place on Kauai, one of the islands of Hawaii.",
+            "src": "Wikipedia (Wikiwand) Lilo & Stitch: Stitch, also known as Experiment 626; the cruiser crash lands on Kauai, Hawaii."
+          },
+          {
+            "value": 300,
+            "q": "In The Princess and the Frog (2009), what does Tiana dream of opening in New Orleans?",
+            "options": [
+              "A bookstore",
+              "A dress shop",
+              "A restaurant",
+              "A flower shop"
+            ],
+            "answer": 2,
+            "fact": "The movie's villain, Dr. Facilier, has a daughter named Celia in Descendants 3.",
+            "src": "movies.disney.com: Tiana dreams of opening her own New Orleans restaurant; Wikipedia Descendants 3: Celia, daughter of Dr. Facilier."
+          },
+          {
+            "value": 400,
+            "q": "In Holes (2003), what is special about the name Stanley Yelnats?",
+            "options": [
+              "It's the name of the camp",
+              "It's a famous outlaw's name",
+              "It was his pet dog's name",
+              "It reads the same backward"
+            ],
+            "answer": 3,
+            "fact": "Shia LaBeouf played Stanley, and Louis Sachar's book won the 1999 Newbery Medal.",
+            "src": "ALA (ala.org/winner/holes-1): Stanley Yelnats (his name is a palindrome), the 1999 Newbery Award book; Holes (2003) stars Shia LaBeouf as Stanley."
+          }
+        ]
+      }
+    ]
+  }
+]
