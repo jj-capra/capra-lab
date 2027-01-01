@@ -1,0 +1,356 @@
+[
+  {
+    "id": "teen-lore-1",
+    "blurb": "Teen lore: school talk, slang and the creators everyone watches",
+    "categories": [
+      {
+        "name": "Class Is in Session",
+        "questions": [
+          {
+            "value": 100,
+            "q": "On a report card, what does GPA stand for?",
+            "options": [
+              "Grade Point Average",
+              "Great Paper Award",
+              "General Progress Average",
+              "Grade Percent Adjusted"
+            ],
+            "answer": 0,
+            "fact": "On the usual scale, a 4.0 GPA means straight A's.",
+            "src": "Standard US grading: GPA = grade point average, 4.0 scale."
+          },
+          {
+            "value": 200,
+            "q": "In STEM classes, what does the M stand for?",
+            "options": [
+              "Music",
+              "Math",
+              "Media",
+              "Mechanics"
+            ],
+            "answer": 1,
+            "fact": "STEM stands for science, technology, engineering and math.",
+            "src": "STEM = science, technology, engineering, mathematics."
+          },
+          {
+            "value": 300,
+            "q": "What does AP stand for in AP classes?",
+            "options": [
+              "Academic Priority",
+              "Advanced Proficiency",
+              "Advanced Placement",
+              "Approved Program"
+            ],
+            "answer": 2,
+            "fact": "AP exams are scored from 1 to 5, and many colleges give credit for a 3 or higher.",
+            "src": "College Board: AP = Advanced Placement; exams scored 1 to 5, many colleges grant credit for 3+."
+          },
+          {
+            "value": 400,
+            "q": "Since 2024, how do students in the US take the SAT?",
+            "options": [
+              "At home",
+              "In teams",
+              "Over two days",
+              "Digitally"
+            ],
+            "answer": 3,
+            "fact": "The digital SAT takes just over 2 hours, down from 3 hours on paper, and it is given at a school or test center.",
+            "src": "College Board newsroom (Mar 2024): first US digital SAT weekend Mar 9 2024; just over 2 hours vs 3 for paper; at a school or test center, not at home; laptops, tablets or school devices."
+          }
+        ]
+      },
+      {
+        "name": "Say Less",
+        "questions": [
+          {
+            "value": 100,
+            "q": "Oxford's 2023 Word of the Year means charm or the skill to attract someone. What is it?",
+            "options": [
+              "Drip",
+              "Aura",
+              "Rizz",
+              "Sauce"
+            ],
+            "answer": 2,
+            "fact": "Oxford says it likely comes from the middle of the word charisma.",
+            "src": "Oxford (corp.oup.com, Rizz crowned Oxford Word of the Year 2023): style, charm or attractiveness, ability to attract a partner; thought to come from the middle of charisma."
+          },
+          {
+            "value": 200,
+            "q": "If your friend says a movie was 'mid,' what did they think of it?",
+            "options": [
+              "It was just average",
+              "It was amazing",
+              "It was scary",
+              "It was way too long"
+            ],
+            "answer": 0,
+            "fact": "The dictionary says mid is often used for something other people rave about but you found disappointing.",
+            "src": "Merriam-Webster slang: mid = of mediocre or disappointing quality, particularly when others consider it exceptional."
+          },
+          {
+            "value": 300,
+            "q": "If someone is 'delulu,' what are they?",
+            "options": [
+              "Super lucky",
+              "Out of touch with reality",
+              "Very sleepy",
+              "Really hungry"
+            ],
+            "answer": 1,
+            "fact": "Cambridge Dictionary added delulu in 2025, along with skibidi.",
+            "src": "CBS News (Aug 18 2025): Cambridge Dictionary added skibidi, delulu, tradwife; delulu = believing things that are not real or true, usually because you choose to."
+          },
+          {
+            "value": 400,
+            "q": "Oxford's 2025 Word of the Year is 'rage bait.' What is it?",
+            "options": [
+              "A fishing lure",
+              "A video game boss",
+              "A workout trend",
+              "Posts made to make you mad"
+            ],
+            "answer": 3,
+            "fact": "It beat 'aura farming' and 'biohack' in a public vote by more than 30,000 people.",
+            "src": "NPR (Dec 1 2025): Oxford WOTY rage bait, online content deliberately designed to elicit anger or outrage; shortlist aura farming, biohack; three days of voting by more than 30,000 participants."
+          }
+        ]
+      },
+      {
+        "name": "Creator Club",
+        "questions": [
+          {
+            "value": 100,
+            "q": "Logan Paul and KSI started which drink brand in 2022?",
+            "options": [
+              "Celsius",
+              "Gatorade",
+              "Prime",
+              "Bang"
+            ],
+            "answer": 2,
+            "fact": "Prime started as a sports drink and later added an energy drink version.",
+            "src": "Wikipedia Prime (drink): announced by KSI and Logan Paul Jan 4 2022; spin-off Prime Energy announced Jan 2023."
+          },
+          {
+            "value": 200,
+            "q": "Dude Perfect got famous on YouTube for what kind of videos?",
+            "options": [
+              "Trick shots",
+              "Cooking",
+              "Pranks",
+              "Unboxing"
+            ],
+            "answer": 0,
+            "fact": "The group started as college roommates at Texas A&M University.",
+            "src": "Wikipedia Dude Perfect: formed 2009, the five members met as roommates at Texas A&M; known for trick shot videos."
+          },
+          {
+            "value": 300,
+            "q": "Before YouTube, Mark Rober worked as an engineer where?",
+            "options": [
+              "SpaceX",
+              "Blue Origin",
+              "Boeing",
+              "NASA"
+            ],
+            "answer": 3,
+            "fact": "At NASA's Jet Propulsion Laboratory, he worked on the Curiosity rover that landed on Mars.",
+            "src": "Wikipedia Mark Rober: engineer at NASA's JPL for nine years from 2004, seven of them on the Curiosity rover."
+          },
+          {
+            "value": 400,
+            "q": "The Sidemen, famous for their charity soccer matches, are YouTubers from which country?",
+            "options": [
+              "Australia",
+              "England",
+              "Canada",
+              "Ireland"
+            ],
+            "answer": 1,
+            "fact": "KSI was a Sidemen member for 13 years before he left the group in 2026.",
+            "src": "Tubefilter (Jun 1 2026): KSI's 13-year run with the Sidemen ended with a May 31 2026 video; six remain; annual charity soccer matches. British group."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "teen-lore-2",
+    "blurb": "Teen lore: viral moments, sports and the newest dictionary words",
+    "categories": [
+      {
+        "name": "Viral Lore",
+        "questions": [
+          {
+            "value": 100,
+            "q": "In A Minecraft Movie (2025), Jack Black's shout of which mob made theaters go wild?",
+            "options": [
+              "Creeper",
+              "Chicken jockey",
+              "Ender Dragon",
+              "Iron golem"
+            ],
+            "answer": 1,
+            "fact": "Fans threw popcorn during the scene, and some theaters even called the police.",
+            "src": "PC Gamer (Apr 2025): Jack Black shouts chicken jockey; kids launched popcorn; at least two incidents led to police involvement."
+          },
+          {
+            "value": 200,
+            "q": "Labubu, the toothy monster doll craze of 2025, is sold by which toy company?",
+            "options": [
+              "Funko",
+              "Mattel",
+              "Pop Mart",
+              "Jazwares"
+            ],
+            "answer": 2,
+            "fact": "Hong Kong artist Kasing Lung created Labubu, who first appeared in 2015 as part of his series The Monsters.",
+            "src": "Wikipedia Labubu: designed by Hong Kong illustrator Kasing Lung, introduced 2015, part of his series The Monsters, produced and sold exclusively by Pop Mart (since 2019); Tatler Asia: exclusive Pop Mart license 2019."
+          },
+          {
+            "value": 300,
+            "q": "Ballerina Cappuccina, a dancer with a cappuccino cup for a head, is a star of which meme trend?",
+            "options": [
+              "Skibidi Toilet",
+              "Chill guy",
+              "Sprunki",
+              "Italian brainrot"
+            ],
+            "answer": 3,
+            "fact": "Most of its characters are made with AI and have silly Italian names, and it went viral on TikTok in the spring of 2025.",
+            "src": "Daily Dot: Ballerina Cappuccina, a ballerina whose head is a cappuccino cup, part of Italian brainrot, AI characters viral on TikTok in spring 2025; Euronews: nonsensical AI memes."
+          },
+          {
+            "value": 400,
+            "q": "Which 2025 Roblox game about planting and selling crops smashed the platform's player records?",
+            "options": [
+              "Grow a Garden",
+              "Adopt Me!",
+              "Brookhaven",
+              "Steal a Brainrot"
+            ],
+            "answer": 0,
+            "fact": "It drew over 21 million players at once in the summer of 2025, a record for any game until Steal a Brainrot beat it.",
+            "src": "Wikipedia Grow a Garden: released Mar 26 2025, buy seeds and harvest crops for money, 21.3M on Jun 21 2025, lost its CCU record to Steal a Brainrot Sep 2025; Pocket Gamer: 21.3M beat Fortnite and PUBG, Steal a Brainrot 25.4M Oct 2025."
+          }
+        ]
+      },
+      {
+        "name": "Sports Lore",
+        "questions": [
+          {
+            "value": 100,
+            "q": "Which NBA star got traded from the Mavericks to the Lakers in February 2025?",
+            "options": [
+              "Luka Doncic",
+              "Kyrie Irving",
+              "Klay Thompson",
+              "Anthony Davis"
+            ],
+            "answer": 0,
+            "fact": "Anthony Davis went to Dallas in the same trade.",
+            "src": "NBA.com (Feb 2 2025): Lakers get Doncic, Kleber, Morris; Mavericks get Anthony Davis, Max Christie, 2029 first; Jazz in the deal too."
+          },
+          {
+            "value": 200,
+            "q": "Victor Wembanyama, the Spurs' No. 1 pick in 2023, comes from which country?",
+            "options": [
+              "Spain",
+              "Serbia",
+              "France",
+              "Germany"
+            ],
+            "answer": 2,
+            "fact": "In 2024 he became the first French player named NBA Rookie of the Year, and every voter picked him first.",
+            "src": "CBS Sports (May 2024): 2023 to 2024 Rookie of the Year, unanimous with all 99 first place votes, first French player to win it."
+          },
+          {
+            "value": 300,
+            "q": "In March 2024, Caitlin Clark passed whose record to become Division I's top career scorer?",
+            "options": [
+              "Michael Jordan",
+              "Stephen Curry",
+              "Kareem Abdul-Jabbar",
+              "Pete Maravich"
+            ],
+            "answer": 3,
+            "fact": "Just over two weeks earlier, she had passed Kelsey Plum for the NCAA women's record.",
+            "src": "CBS Sports: Clark passed Pete Maravich's 3,667 points on Sun Mar 3 2024 vs Ohio State; passed Kelsey Plum's women's record Feb 15 2024 vs Michigan."
+          },
+          {
+            "value": 400,
+            "q": "Which Duke star did the Dallas Mavericks pick No. 1 in the 2025 NBA Draft?",
+            "options": [
+              "Ace Bailey",
+              "Cooper Flagg",
+              "Dylan Harper",
+              "VJ Edgecombe"
+            ],
+            "answer": 1,
+            "fact": "As a Duke freshman, he won both the Naismith and Wooden awards as national player of the year.",
+            "src": "GoDuke (Apr 6 2025): Flagg won the Naismith, Wooden, AP, USBWA and NABC player of the year awards (five of six NCAA recognized, so not a sweep); Mavericks took him No. 1 on Jun 25 2025."
+          }
+        ]
+      },
+      {
+        "name": "Dictionary Drop",
+        "questions": [
+          {
+            "value": 100,
+            "q": "If your friends say you 'ate' at the talent show, what did you do?",
+            "options": [
+              "Got hungry",
+              "Did amazing",
+              "Forgot your lines",
+              "Lost badly"
+            ],
+            "answer": 1,
+            "fact": "Like slay, this meaning of ate comes from the ballroom scene in New York City.",
+            "src": "Merriam-Webster slang, ate (and left no crumbs): performed or did perfectly or impressively; from New York City's Ballroom scene, as was slay with a similar meaning."
+          },
+          {
+            "value": 200,
+            "q": "When someone online tells you to 'touch grass,' what do they want you to do?",
+            "options": [
+              "Log off and go outside",
+              "Start a garden",
+              "Mow the lawn",
+              "Go play soccer"
+            ],
+            "answer": 0,
+            "fact": "Merriam-Webster named it one of the top words of 2025.",
+            "src": "Merriam-Webster 2025 Word of the Year page: touch grass on the list, to take part in normal activities in the real world as opposed to online."
+          },
+          {
+            "value": 300,
+            "q": "Merriam-Webster's 2025 Word of the Year means junky, poor quality content made with AI. What is it?",
+            "options": [
+              "Spam",
+              "Junk",
+              "Slop",
+              "Glitch"
+            ],
+            "answer": 2,
+            "fact": "The word first meant soft mud in the 1700s, then food scraps for pigs.",
+            "src": "Merriam-Webster 2025 Word of the Year page: slop, digital content of low quality produced usually in quantity by AI; 1700s soft mud, 1800s food waste as in pig slop."
+          },
+          {
+            "value": 400,
+            "q": "Cambridge's 2025 Word of the Year means feeling close to a famous person you've never met. What is it?",
+            "options": [
+              "Fanatical",
+              "Antisocial",
+              "Hypersocial",
+              "Parasocial"
+            ],
+            "answer": 3,
+            "fact": "The term dates to 1956, when two sociologists studied how TV viewers felt close to the people they watched.",
+            "src": "University of Cambridge news (Nov 2025): parasocial, a connection someone feels with a famous person they do not know; dates back to 1956, when sociologists Horton and Wohl studied TV viewers."
+          }
+        ]
+      }
+    ]
+  }
+]

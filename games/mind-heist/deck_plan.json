@@ -835,5 +835,23 @@
     "scope": "Family night: the Descendants movies, today's Disney Channel shows, 90s and 2000s Disney movies",
     "agent": "F2",
     "brew": true
+  },
+  {
+    "id": "teen-lore-1",
+    "date": null,
+    "title": "Teen Lore 1",
+    "shelf": "Family",
+    "scope": "Teen lore: school talk, slang, creators",
+    "agent": "F3",
+    "brew": true
+  },
+  {
+    "id": "teen-lore-2",
+    "date": null,
+    "title": "Teen Lore 2",
+    "shelf": "Family",
+    "scope": "Teen lore: viral moments, sports, new dictionary words",
+    "agent": "F3",
+    "brew": true
   }
 ]
