@@ -378,6 +378,32 @@ once; each room is its own blob.
   `python3 tests/iphone_fit.py BASE OUT` after any layout or look change, and with `--home`
   (the Home Screen app: full 393 x 852 screen, real 59 px / 34 px safe areas, fails any button
   under the clock).
+- **The stage: the host's phone on its side, mirrored to the TV** (JC, Jan 1 2027: "I hosted mind
+  heist on my phone to my tv and it was hard to read. I want it to flash the score and make
+  everything viewable without scroll. This should cut to different screens in a dynamic way").
+  A phone in landscape (`STAGE_Q` in `room.js`: landscape, 600+ wide, under 560 tall; `?stage`
+  forces it) gets `.room.stage` and `src/client/stage.css`: every screen fits with nothing to
+  scroll and big type. The board sits beside the scores and who's picking (`.stg-board`) and
+  fills the screen's height; the question has who's up and the scores on one line, then the
+  clock, the question and the four options in one row; the fun fact sits big on the left with the
+  answer and Next on the right; the lobby's start button moves under the room code or the names
+  (`.stg-start`) and only the settings scroll; the final puts the result and the buttons on the
+  left and your take and the text share on the right (`.final-main`, `.final-more`, which are
+  `display: contents` upright so the phone layout never changed). The host's bar hides (the Host
+  button has it), the big-screen link hides (the phone is the big screen), the emoji row stands
+  up along the right edge. Stage rules start `html[data-theme] .room.stage` so they beat every
+  look; the game show keeps its marquee band clear. Names still never end in "…": on the stage a
+  score name gets its own line so `Fit` shrinks it, and seat lines and banners wrap.
+  In every layout: **cuts** between screens (`Cut`: a two-band wipe in the look's colors when the
+  screen changes, a right or wrong flash when an answer is revealed; `screenKey` decides what
+  counts as a new screen) with the new screen sliding in; the **scoreboard flash** (`ScoreFlash`:
+  after every answer, back to the board or on to the final, a full-screen card with both crews'
+  money rolling up, the change, a crown on the leader; 1.7 s, 2.6 s when money moved, 3 s for the
+  final; a tap closes it; not in solo runs, which keep moving); and score cells that **pop** green or red when their money changes
+  (`usePops`). `prefers-reduced-motion` turns the motion off. Check with
+  `python3 tests/tv_fit.py BASE OUT [looks]` (852 x 393 with the notch and home bar, every look,
+  party and invite, lobby to final; `TV_DEBUG=1` prints the boxes around anything that hangs off
+  the screen), and keep `tests/iphone_fit.py` passing upright.
 - **Every name shows all 17 characters** (JC, Nov 8 2026: on the coin flip "DA_ROMAN_EMPIRE is
   aqua." ran off the screen and pushed the coin and button right). A name never breaks mid-word
   and never ends in "…": it sits in a `.pname` span or a `Fit`/`FitName` element and the type
@@ -435,6 +461,7 @@ python tests/vault.py http://localhost:8787 shots5     # the home card, the draw
 python tests/fun.py http://localhost:8787 shots6       # the emoji row, spam and fallback, Profile picker, music, mic rebuild
 python tests/iphone_fit.py http://localhost:8787 shots8  # the host's iPhone in every look: no scrolling, text share
 python tests/iphone_fit.py http://localhost:8787 shots9 --home  # the same as a Home Screen app: nothing under the clock
+python tests/tv_fit.py http://localhost:8787 shots10         # the phone on its side (the TV): every screen fits, the score flash
 node dev/server.mjs 8788 --bundle               # the built function over a local Blobs server
 npx netlify-cli dev --offline --dir public --functions netlify/functions --port 8899
                                                 # Netlify's own emulator: routing, Blobs, function runtime

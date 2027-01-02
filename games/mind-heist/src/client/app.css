@@ -513,8 +513,8 @@ h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; letter-spacing: 
 .winner p { max-width: 100%; }
 .winner .tag { background: var(--ink); color: var(--chalk); }
 .winner.c0 { background: var(--gum); } .winner.c1 { background: var(--aqua); } .winner.tie, .winner.solo { background: var(--hi); }
-.hauls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.haul-card { padding: 16px; display: grid; gap: 4px; color: var(--ink); border: var(--line) solid var(--ink); }
+.hauls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.haul-card { padding: 16px; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; color: var(--ink); border: var(--line) solid var(--ink); }
 .haul-card .amt { font-family: var(--f-display); font-weight: 800; font-size: var(--t-2xl); line-height: 1; }
 .mine { padding: 18px; display: grid; gap: 12px; }
 .mine .big { font-family: var(--f-display); font-weight: 800; font-size: var(--t-2xl); line-height: 1; color: var(--money); }
@@ -1300,7 +1300,7 @@ html[data-theme="bar"] body::before {
   .final { gap: 10px; margin-top: 6px; }
   .winner { padding: 14px 12px; gap: 6px; }
   .winner h1 { font-size: 34px; }
-  .hauls { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hauls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .haul-card { padding: 10px; }
   .haul-card .amt { font-size: 28px; }
   .mine { padding: 12px; gap: 8px; }
@@ -1379,7 +1379,7 @@ html[data-theme="bar"] body::before {
   .haul-card .amt { font-size: 22px; }
   .haul-card .mems { display: none !important; }
   .mine .big { font-size: 26px; }
-  .final > .row .btn { min-height: 44px; }
+  .final .final-actions .btn { min-height: 44px; }
   /* Host (JC, Nov 8 2026: "the take and double options aren't there"): the game's options come
      first, right under the crew, and the start button rides just above the dock while they scroll
      by, so nobody starts without seeing them. */
@@ -1401,6 +1401,7 @@ html[data-theme="bar"] body::before {
 [data-theme="office"] .fc-text { font-family: var(--f-type); font-weight: 400; }
 [data-theme="bar"] .fc-text { font-family: var(--f-chalk); font-weight: 700; color: #fff8e6; }
 [data-theme="bar"] .fc-ans { background: rgba(93, 255, 143, .16); color: #fff; border-color: var(--right); }
+[data-theme="office"] .fc-ans .L { background: #1d2333; color: #fff; }
 [data-theme="bar"] .fc-ans .L { background: #f6ecd4; color: #3a1f10; border-radius: 50%; }
 @media (max-width: 640px) {
   .fact-card { gap: 14px; padding: 16px; }

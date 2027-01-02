@@ -13,6 +13,88 @@ import { at, asset, link } from './base.js';
 const LIVE = ['board', 'intro', 'ask', 'reveal', 'sudden'];
 const CLOCKS = [[0, 'Off'], [20, '20s'], [30, '30s'], [45, '45s'], [60, '60s']];
 
+/* =================== the stage: a phone on its side, mirrored to the TV =================== */
+// JC, Jan 1 2027: "I hosted mind heist on my phone to my tv and it was hard to read. I want it to flash the
+// score and make everything viewable without scroll. This should cut to different screens in a dynamic way."
+// A phone turned sideways plays on a stage: every screen fits the screen with big type (stage.css), the
+// screens cut from one to the next (Cut), and the scoreboard flashes after every tile (ScoreFlash).
+// ?stage forces it on any screen (the tests, a laptop).
+const STAGE_Q = '(orientation: landscape) and (max-height: 560px) and (min-width: 600px)';
+function useStage() {
+  const mq = typeof matchMedia === 'function' ? matchMedia(STAGE_Q) : null;
+  const forced = typeof location !== 'undefined' && /[?&]stage\b/.test(location.search);
+  const [on, setOn] = useState(() => forced || !!(mq && mq.matches));
+  useEffect(() => {
+    if (!mq || forced) return;
+    const f = () => setOn(mq.matches);
+    if (mq.addEventListener) mq.addEventListener('change', f); else mq.addListener(f);
+    return () => { if (mq.removeEventListener) mq.removeEventListener('change', f); else mq.removeListener(f); };
+  }, []);
+  return on;
+}
+// Which screen is up: a new one cuts in. The question and its verdict are one screen each per tile.
+function screenKey(room) {
+  const p = room.phase, c = room.cur;
+  if (!c || !['intro', 'ask', 'reveal'].includes(p)) return p;
+  return `${p === 'reveal' ? 'reveal' : p === 'intro' ? 'intro' : 'q'}:${c.c}-${c.r}${c.take ? ':take' : ''}`;
+}
+// The cut between screens: two bands of the look's colors sweep across (a verdict flashes right or
+// wrong instead). The screen the page opened on doesn't cut.
+function Cut({ k, room }) {
+  const prev = useRef(k), n = useRef(0);
+  if (prev.current !== k) { prev.current = k; n.current++; }
+  if (!n.current) return null;
+  const kind = k.startsWith('reveal') ? 'flash ' + (room.cur && room.cur.right ? 'good' : 'bad') : 'wipe';
+  return html`<div class=${'cut ' + kind} key=${n.current} aria-hidden="true"><i></i><i></i></div>`;
+}
+// A number that rolls from one value to another once it's on screen.
+function Roll({ from, to, cls = '', delay = 380, ms = 900 }) {
+  const [v, setV] = useState(from);
+  useEffect(() => {
+    if (from === to) { setV(to); return; }
+    let raf = 0; const t0 = performance.now() + delay;
+    const step = (t) => { const k = Math.min(1, Math.max(0, (t - t0) / ms)); setV(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))); if (k < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [from, to]);
+  return html`<span class=${'num ' + cls}>${money(v)}</span>`;
+}
+// The scoreboard, full screen, after every tile and at the end (JC: "flash the score"). Tap to close.
+function ScoreFlash({ room }) {
+  const [show, setShow] = useState(null);
+  const last = useRef(null), was = useRef(room.phase);
+  const hauls = (room.crews || []).map(c => c.haul);
+  useEffect(() => {
+    const before = was.current; was.current = room.phase;
+    if (room.kind === 'solo') return;  // a solo run keeps moving: its score strip pops instead
+    if (!last.current || !LIVE.includes(room.phase) && room.phase !== 'final') { last.current = hauls; return; }
+    // after a question: back to the board, on to the final, or (a slow poll that missed the board) straight into the next tile
+    if (!['reveal', 'sudden'].includes(before) || !['board', 'final', 'intro', 'ask'].includes(room.phase)) return;
+    const from = last.current.length === hauls.length ? last.current : hauls;
+    last.current = hauls;
+    setShow({ id: Date.now(), from, to: hauls, final: room.phase === 'final', moved: hauls.some((h, k) => h !== from[k]) });
+    Sound.fx('land');
+  }, [room.phase]);
+  useEffect(() => { if (!show) return; const t = setTimeout(() => setShow(null), show.final ? 3000 : show.moved ? 2600 : 1700); return () => clearTimeout(t); }, [show]);
+  if (!show || !room.crews) return null;
+  const solo = room.kind === 'solo';
+  const lead = solo || show.to.length < 2 || show.to[0] === show.to[1] ? -1 : show.to[0] > show.to[1] ? 0 : 1;
+  const left = tilesLeft(room);
+  return html`<div class=${'sflash' + (show.final ? ' final' : '')} role="status" aria-live="polite" key=${show.id} onClick=${() => setShow(null)}>
+    <div class="sf-card">
+      <div class="sf-head"><span class="sf-tag">${show.final ? 'Final score' : 'Scoreboard'}</span>${!show.final && html`<span class="sf-left">${left ? `${left} tile${left === 1 ? '' : 's'} left` : 'Board cleared'}</span>`}</div>
+      <div class=${'sf-crews' + (solo ? ' solo' : '')}>${room.crews.map((c, k) => {
+        const d = (show.to[k] || 0) - (show.from[k] || 0);
+        return html`${k ? html`<span class="sf-vs">vs</span>` : ''}<div class=${`sf-crew ${solo ? 'solo' : crewClass(k)} ${d > 0 ? 'up' : d < 0 ? 'down' : ''} ${lead === k ? 'lead' : ''}`}>
+          <span class="sf-nm"><${Fit} as="span" fit=${crewLabel(room, k)} min=${12}>${solo ? 'Your haul' : crewLabel(room, k)}<//>${lead === k ? ' 👑' : ''}</span>
+          <${Roll} from=${show.from[k] || 0} to=${show.to[k] || 0} cls="sf-amt" />
+          <span class="sf-d">${d ? (d > 0 ? '+' : '') + money(d) : 'No change'}</span>
+        </div>`;
+      })}</div>
+    </div>
+  </div>`;
+}
+
 /* =================== data =================== */
 
 function useRoomData(code, { tv, initial, onGone, meshRef }) {
@@ -106,6 +188,7 @@ function dueTimes(r) {
 
 export function Room({ code, me, nav, tv = false, initial = null }) {
   const meshRef = useRef(null);
+  const stage = useStage();
   const { room, setRoom, error, load } = useRoomData(code, { tv, initial, meshRef });
   const [joining, setJoining] = useState(false);
   const [, setLinkTick] = useState(0);
@@ -213,7 +296,7 @@ export function Room({ code, me, nav, tv = false, initial = null }) {
   // The invite pop-up closes itself when the game starts.
   const prevPhase = useRef(room.phase);
   useEffect(() => { if (prevPhase.current === 'lobby' && room.phase !== 'lobby') setInviteOpen(false); prevPhase.current = room.phase; }, [room.phase]);
-  const ctx = { room, me, send, nav, tv, hand: tv ? [] : hand, invite: () => setInviteOpen(true) };
+  const ctx = { room, me, send, nav, tv, stage, hand: tv ? [] : hand, invite: () => setInviteOpen(true) };
   const paused = room.pause && room.pause.by === 'host';
   const phase = room.phase;
   let body;
@@ -224,7 +307,7 @@ export function Room({ code, me, nav, tv = false, initial = null }) {
   else if (phase === 'final') body = html`<${Final} ...${ctx} />`;
   else body = html`<${Live} ...${ctx} />`;
 
-  return html`<div class=${'room' + (tv ? ' tv' : '')} data-phase=${room.phase} data-host=${room.host ? '1' : null}>
+  return html`<div class=${'room' + (tv ? ' tv' : '') + (stage ? ' stage' : '')} data-phase=${room.phase} data-host=${room.host ? '1' : null}>
     <div class="wrap">
       <header class="room-top">
         <button class="logo" onClick=${() => (tv ? null : nav('/'))} aria-label="Home"><img src=${asset('icon-192.png')} alt="" width="30" height="30" /><span class="wm">Mind <b>Heist</b></span></button>
@@ -240,6 +323,8 @@ export function Room({ code, me, nav, tv = false, initial = null }) {
       </header>
       ${body}
     </div>
+    <${Cut} k=${screenKey(room)} room=${room} />
+    <${ScoreFlash} room=${room} />
     <${PauseVeil} ...${ctx} />
     ${inviteOpen && html`<${InviteSheet} room=${room} onClose=${() => setInviteOpen(false)} />`}
     ${hostMenu && room.host && html`<${HostMenu} room=${room} send=${send} onClose=${() => setHostMenu(false)} invite=${() => { setHostMenu(false); setInviteOpen(true); }} />`}
@@ -431,7 +516,7 @@ function actsFor(room, mid) {
 
 /* =================== lobby =================== */
 
-function Lobby({ room, send, me, nav, tv, hand, invite }) {
+function Lobby({ room, send, me, nav, tv, hand, invite, stage }) {
   const [guest, setGuest] = useState('');
   // A host waiting alone gets the invite pop-up once, so the code is ready to send.
   useEffect(() => {
@@ -461,6 +546,9 @@ function Lobby({ room, send, me, nav, tv, hand, invite }) {
   try { saved = JSON.parse(localStorage.getItem('mh.partyNames') || '[]'); } catch (e) {}
   const share = async () => { const r = await shareOrCopy({ title: 'Join my Mind Heist', text: `Join my heist. Room ${room.code}`, url }); if (r === 'copied') toast('Invite link copied. Paste it in the chat.'); };
 
+  // On the stage the start button sits under the room code or the names, so the settings can scroll on their own.
+  const startBtn = html`<button class="btn hi big start-btn" disabled=${players.length < 2} onClick=${() => send('start')}>${players.length < 2 ? 'Need 2 players' : players.length === 2 ? 'Flip the coin' : 'Draw the captains'}</button>`;
+  const stageStart = stage && room.host && !tv && html`<div class="stg-start">${startBtn}</div>`;
   return html`<div class="lobby">
     ${room.kind === 'invite' ? html`<section class=${'invite stk' + (players.length >= 2 && !tv ? ' compact' : '')} aria-label="Invite">
       <span class="tag hi">Room code</span>
@@ -475,6 +563,7 @@ function Lobby({ room, send, me, nav, tv, hand, invite }) {
         </div>
       </div>
       <p class="muted" style="font-size:var(--t-sm)">Scan it on a phone, or paste the link in the Teams or Zoom chat. ${room.host ? 'Share the big-screen view on the call so everyone sees the board.' : ''}</p>
+      ${stageStart}
     </section>` : html`<section class="invite stk">
       <span class="tag gum">Party game</span>
       <h2 style="font-size:var(--t-2xl);line-height:.95">Who’s on the job?</h2>
@@ -484,9 +573,10 @@ function Lobby({ room, send, me, nav, tv, hand, invite }) {
         <button class="btn">Add</button>
       </form>
       ${saved.length > 0 && players.length === 0 && html`<button class="btn sm" onClick=${async () => { for (const n of saved) await send('addGuest', { name: n }); }}>Same crew as last time (${saved.length})</button>`}
+      ${stageStart}
     </section>`}
 
-    <section class="members stk">
+    <section class=${'members stk' + (room.host ? ' lobby-set' : '')}>
       <div class="panel-head"><h2>${players.length} on the crew</h2>${room.kind === 'invite' && html`<span class="muted">Everyone here becomes friends</span>`}</div>
       <div class="mem-grid">
         ${room.members.map(m => html`<div class=${'mem' + (m.spec ? ' spec' : '')} key=${m.id}>
@@ -512,7 +602,7 @@ function Lobby({ room, send, me, nav, tv, hand, invite }) {
         ${room.kind === 'invite' && html`<div class="opt-row"><span>Open mic</span><div class="pills"><button class="pill" aria-pressed=${!!s.mic} onClick=${() => send('mic', { on: true })}>On: crews can talk</button><button class="pill" aria-pressed=${!s.mic} onClick=${() => send('mic', { on: false })}>Off</button></div>
           <small class="muted">For friends playing from different homes. Leave it off when everyone's already on a Teams or Zoom call.</small></div>`}
         ${room.kind === 'invite' && html`<label class="check"><input type="checkbox" checked=${!!(room.members.find(m => m.id === room.me) || {}).spec} onChange=${() => send('spectate')} /> I'm just hosting, not playing</label>`}
-        <button class="btn hi big start-btn" disabled=${players.length < 2} onClick=${() => send('start')}>${players.length < 2 ? 'Need 2 players' : players.length === 2 ? 'Flip the coin' : 'Draw the captains'}</button>
+        ${!stage && startBtn}
       </div>` : jokes ? html`<div class="empty">Waiting for ${memberOf(room, room.hostId).name} to start. It's a joke deck: every tile is a face-off between one player from each crew. Fastest right punchline wins. Clock ${s.clock ? s.clock + 's' : 'off'}.</div>`
       : html`<div class="empty">Waiting for ${memberOf(room, room.hostId).name} to start. Clock ${s.clock ? s.clock + 's' : 'off'} · Hacker mode ${s.hacker ? 'on' : 'off'} · Hidden Doubles ${s.doubles || 'none'} · Take mode ${s.take ? 'on' : 'off'} · 50/50 ${s.fifty ? 'on' : 'off'}${room.kind === 'invite' ? ` · Power cards ${s.cards ? 'on' : 'off'}` : ''}.</div>`}
       ${room.kind === 'invite' && s.cards && !room.host && html`<div class="lobby-hand"><span class="muted">Your hand</span><${HandChips} hand=${hand} /></div>`}
@@ -667,10 +757,27 @@ function Crews({ room }) {
   </div>`)}</div>`;
 }
 
+// A score that just changed pops (grows, glows, rolls to the new number).
+function usePops(room) {
+  const sig = room.crews.map(c => c.haul).join();
+  const prev = useRef(null), [pop, setPop] = useState({});
+  useEffect(() => {
+    const h = room.crews.map(c => c.haul), p = prev.current; prev.current = h;
+    if (!p || p.length !== h.length) return;
+    const next = {}; h.forEach((v, k) => { if (v !== p[k]) next[k] = v > p[k] ? 'pop up' : 'pop down'; });
+    if (!Object.keys(next).length) return;
+    setPop(next);
+    const t = setTimeout(() => setPop({}), 1700);
+    return () => clearTimeout(t);
+  }, [sig]);
+  return pop;
+}
+
 function ScoreStrip({ room }) {
+  const pop = usePops(room);
   if (room.kind === 'solo') {
     const c = room.crews[0];
-    return html`<div class="scores" style="grid-template-columns:1fr"><div class="score on" style="--c:var(--hi)">
+    return html`<div class="scores" style="grid-template-columns:1fr"><div class=${'score on ' + (pop[0] || '')} style="--c:var(--hi)">
       <span class="nm">Your haul${c.heat >= 2 ? ' 🔥 on fire' : ''}</span>
       <span class="ll"><span class=${'life' + (c.fifty ? ' used' : '')}>50/50</span><span class=${'life' + (c.tout ? ' used' : '')}>Timeout</span></span>
       <${Money} value=${c.haul} cls=${'amt' + (c.haul < 0 ? ' neg' : '')} />
@@ -679,7 +786,7 @@ function ScoreStrip({ room }) {
   const on = room.cur ? room.cur.crew : room.turn;
   // A long name gets the cell's whole width on a phone, with the money under it.
   const tall = room.crews.some((c, k) => capName(room, k).length > 11);
-  return html`<div class=${'scores' + (tall ? ' tall' : '')}>${room.crews.map((c, k) => html`<div class=${`score ${crewClass(k)} ${on === k && room.phase !== 'sudden' ? 'on' : ''}`}>
+  return html`<div class=${'scores' + (tall ? ' tall' : '')}>${room.crews.map((c, k) => html`<div class=${`score ${crewClass(k)} ${on === k && room.phase !== 'sudden' ? 'on' : ''} ${pop[k] || ''}`}>
     <${Fit} as="span" cls="nm" fit=${crewLabel(room, k) + c.heat} min=${10}>${duo(room) ? capName(room, k) : html`${capName(room, k)}<span class="sfx">'s crew</span>`}${c.heat >= 2 ? ' 🔥' : ''}<//>
     <span class="ll">${!isJokes(room) && html`${room.settings.fifty && html`<span class=${'life' + (c.fifty ? ' used' : '')}>50/50</span>`}<span class=${'life' + (c.tout ? ' used' : '')}>Timeout</span>`}</span>
     <${Money} value=${c.haul} cls=${'amt' + (c.haul < 0 ? ' neg' : '')} />
@@ -700,14 +807,26 @@ function Live(props) {
   else stage = html`<${Question} ...${props} />`;
   // The question is the main event: everything else steps back while it's live.
   if (room.phase !== 'board') {
-    return html`<div class="focus">
+    return html`<div class=${'focus' + (room.phase === 'reveal' ? ' is-verdict' : '')}>
       ${room.phase !== 'sudden' && html`<${HotSeat} room=${room} compact=${true} />`}
       <${ScoreStrip} room=${room} />
       ${stage}
       ${room.host && !props.tv && html`<${HostBar} ...${props} />`}
     </div>`;
   }
-  return html`<div>
+  // On the stage (a phone on its side): the scores and who's picking on the left, the board as tall as the screen.
+  if (props.stage) {
+    const left = tilesLeft(room);
+    return html`<div class="live-board stg-board">
+      <div class="stg-side">
+        <${ScoreStrip} room=${room} />
+        <${HotSeat} room=${room} compact=${true} />
+        <p class="stg-note">${left} of 12 tiles left${room.settings.take && room.kind !== 'solo' ? ' · Take tiles can be stolen' : ''}${room.settings.hacker && room.deck.kind !== 'jokes' ? ' · A Hacker is hiding' : ''}</p>
+      </div>
+      ${stage}
+    </div>`;
+  }
+  return html`<div class="live-board">
     <${HotSeat} room=${room} />
     <div class="stage-grid">
       <div class="stack">${stage}${room.host && !props.tv && html`<${HostBar} ...${props} />`}</div>
@@ -719,7 +838,7 @@ function Live(props) {
 function Board({ room, send }) {
   const who = room.picker;
   const can = actsFor(room, who);
-  return html`<div>
+  return html`<div class="board-wrap">
     <div class="board" role="grid" aria-label="Board">
       ${room.board.map((col, c) => html`<div class="col" role="row">
         <div class="col-head">${col.name}</div>
@@ -1247,6 +1366,7 @@ function Final({ room, send, nav, tv, invite }) {
   };
 
   return html`<div class="final">
+    <div class="final-main">
     ${solo
       ? html`<section class="winner solo stk">
           <span class="tag">${room.challengeId ? 'Challenge run' : res && res.official ? 'Official daily' : 'Practice run'}</span>
@@ -1274,6 +1394,8 @@ function Final({ room, send, nav, tv, invite }) {
       <button class="btn" onClick=${() => nav('/')}>Home</button>
       ${!room.host && !solo && html`<span class="muted">Waiting for the host to run it back.</span>`}
     </div>`}
+    </div>
+    <div class="final-more">
     ${!tv && room.me && html`<section class="mine stk">
       ${!res ? html`<p>Banking your haul…</p>` : html`
         <div class="row" style="justify-content:space-between"><div><span class="muted">${solo ? 'Added to your haul' : 'Your take'}</span><div class="big num">+${money(res.earned)}</div>
@@ -1289,6 +1411,7 @@ function Final({ room, send, nav, tv, invite }) {
       <summary>Every answer from this board</summary>
       ${room.recap.map(col => html`<div><h3 style="margin-top:12px">${col.name}</h3><ol>${col.tiles.map(t => html`<li><b>${money(t.v)}${t.sp ? (t.sp === 'hacker' ? ' ⚡' : ' 💎') : ''}</b><span>${t.q}<br /><b>${t.a}</b>${t.res ? (t.res.right ? ' ✓' : ' ✕') + (room.kind !== 'solo' ? ` ${memberOf(room, t.res.mid).name}${t.res.take && t.res.right ? ' (take)' : ''}` : '') : ' (not played)'}</span></li>`)}</ol></div>`)}
     </details></section>`}
+    </div>
     ${deckSheet && html`<${RematchSheet} room=${room} send=${send} onClose=${() => setDeckSheet(false)} />`}
   </div>`;
 }
