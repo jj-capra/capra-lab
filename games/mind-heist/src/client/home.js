@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'preact/hooks';
-import { html, Avatar, AVATARS, BADGES, BADGE_ICONS, money, toast, confetti, Sheet, untilNextDrop, useNow, copyText, shareOrCopy, gridEmoji } from './ui.js';
+import { html, Avatar, AVATARS, BADGES, BADGE_ICONS, money, toast, confetti, Sheet, untilNextDrop, useNow, copyText, shareOrCopy, gridEmoji, clockText } from './ui.js';
 import { api, setAuth, getAuth } from './api.js';
 import { Sound } from './sound.js';
 import { th, ThemePicker } from './themes.js';
@@ -194,10 +194,10 @@ export function Home({ me, setMe, nav, home, reloadHome }) {
             <div class="cats">${today.cats.map(c => html`<span class="cat-chip">${c}</span>`)}</div>
             <div class="daily-line">
               ${daily
-                ? html`<div><span class="muted">Your daily</span><div class="score">${money(daily.score)}</div></div>
-                    <div class="row"><button class="btn sm" onClick=${async () => { const t = `🧠 Mind Heist No. ${today.no} · ${today.title}\n${money(daily.score)}\n${gridEmoji(daily.grid)}`; const r = await shareOrCopy({ title: 'Mind Heist', text: t, url: link('/') }); if (r === 'copied') toast('Copied. Paste it in the chat.'); }}>Share</button>
+                ? html`<div><span class="muted">Your daily</span><div class="score">${money(daily.score)}</div>${daily.ms != null && html`<span class="muted daily-clock">⏱ ${clockText(daily.ms)} · ${daily.right}/12 right</span>`}</div>
+                    <div class="row"><button class="btn sm" onClick=${async () => { const t = `🧠 Mind Heist No. ${today.no} · ${today.title}\n${money(daily.score)}${daily.ms != null ? ` · ${daily.right}/12 · ⏱ ${clockText(daily.ms)}` : ''}\n${gridEmoji(daily.grid)}`; const r = await shareOrCopy({ title: 'Mind Heist', text: t, url: link('/') }); if (r === 'copied') toast('Copied. Paste it in the chat.'); }}>Share</button>
                     <button class="btn sm" onClick=${() => setSheet('board')}>Leaderboard</button></div>`
-                : html`<span>One official run per day. Your score goes on the friends board${IN_LAB ? ' and Capra Lab’s daily board' : ''}.</span>
+                : html`<span>One official run per day, on the clock: it runs until your last answer. Your score and time go on the friends board${IN_LAB ? ' and Capra Lab’s daily board' : ''}.</span>
                     <button class="btn hi" onClick=${() => startSolo(nav, today.id)}>Play your daily</button>`}
             </div>
             ${IN_LAB && html`<button class="btn sm lab-board-btn" onClick=${() => window.CapraDaily && window.CapraDaily.open('mind-heist')}>🏆 Today’s lab board: most money, fastest wins</button>`}

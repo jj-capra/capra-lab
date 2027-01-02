@@ -1,152 +1,31 @@
-// Freeze Frame's movies (Dec 31 2026). JC: "The game is a movie of a genre the player picks. It is one screen still of
-// a movie... I need family movies... I want 6.0 IMDB rating and 70% rotten only movies."
-// We can't use the studios' stills (copyright, and they're photos of real actors), so every "frame" is one moment from
-// the movie written in our own words. Never quote the movie's lines or songs, and never name a character or word that
-// gives the title away. Every movie: IMDb 6.0 or higher and Rotten Tomatoes 70% or higher (checked Dec 31 2026; the
-// numbers move a little, so a movie near the line gets checked again before it goes in).
-//   t: title, y: year, star: an actor in the lead cast (the first hint), frame: the scene,
-//   imdb / rt: the ratings when checked, also: other ways to type the title
+// Freeze Frame's movies. JC, Dec 31 2026: "The game is a movie of a genre the player picks... I want 6.0 IMDB rating and
+// 70% rotten only movies." Jan 1 2027: "Family movie night can look more like a video store. Have some Easter eggs in
+// each shot to elude to the movie. The description is less wordy and they must read and look around. Make it somewhat
+// general clues so it doesn't give it away. I want it to be a bit harder... Maybe they are minimalist poster instead of
+// words sometimes too... I need classic movies like uncle Buck, what about Bob, My Girl. I am a huge John candy and robin
+// williams fan and loved anything Christian bale." His picks: favorites under 70% get in ("Let my favorites in"), R is
+// fine, decks by genre with a G deck for the kids and one R deck, "five decks of words and clues and five decks of
+// minimalist movie posters", "like a movie theater with a poster or a video store shelf".
+//
+// We can't use the studios' stills or posters (copyright, and photos of real actors), so every frame is our own:
+// a shelf clue in our words with three Easter eggs (emoji props), or a minimalist poster of flat emoji shapes.
+// Each deck file says what a movie holds. pick: a staff pick, in under Rotten Tomatoes 70% (its real score shows).
+import kids from './decks/kids.mjs';
+import comedy from './decks/comedy.mjs';
+import adventure from './decks/adventure.mjs';
+import heart from './decks/heart.mjs';
+import action from './decks/action.mjs';
+import afterdark from './decks/afterdark.mjs';
+
+// rated: the ratings a deck may hold (the test checks every movie against it)
 export const DECKS = [
-  { id: 'family', name: 'Family Movie Night', blurb: 'Pixar, Disney and family favorites for every age', emoji: '🍿' },
+  { id: 'kids', name: 'Kids’ Matinee', blurb: 'Rated G and PG, for the little ones', emoji: '🧸', color: '#FFB703', rated: ['G', 'PG'] },
+  { id: 'comedy', name: 'Comedy Classics', blurb: 'John Candy, Robin Williams and the big laughs', emoji: '😂', color: '#FB5607', rated: ['G', 'PG', 'PG-13'] },
+  { id: 'adventure', name: 'Family Adventure', blurb: 'Quests, time machines and treasure maps', emoji: '🗺️', color: '#2A9D8F', rated: ['G', 'PG', 'PG-13'] },
+  { id: 'heart', name: 'Heart & Tearjerkers', blurb: 'Underdogs, best friends and big games', emoji: '💛', color: '#E76F8A', rated: ['G', 'PG', 'PG-13'] },
+  { id: 'action', name: 'Action & Thrills', blurb: 'Heroes, spies and plenty of Christian Bale', emoji: '💥', color: '#3A86FF', rated: ['PG', 'PG-13'] },
+  { id: 'afterdark', name: 'After Dark', blurb: 'Rated R. The grown-ups’ shelf', emoji: '🌙', color: '#8338EC', rated: ['R'] },
 ];
 
-export const MOVIES = {
-  family: [
-    { t: 'Toy Story', y: 1995, star: 'Tom Hanks', imdb: 8.3, rt: 100, also: ['toy story 1'],
-      frame: 'A cowboy doll and a space ranger toy cling to a rocket strapped to one of them, soaring over a moving truck on a busy street.' },
-    { t: 'Toy Story 2', y: 1999, star: 'Joan Cusack', imdb: 7.9, rt: 100,
-      frame: 'A cowboy doll wakes up in a collector’s apartment and meets a toy horse, a yodeling cowgirl and an old prospector still sealed in his box.' },
-    { t: 'Toy Story 3', y: 2010, star: 'Tim Allen', imdb: 8.3, rt: 98,
-      frame: 'A pile of toys join hands as they slide down a heap of trash toward a roaring incinerator at the town dump.' },
-    { t: 'Finding Nemo', y: 2003, star: 'Albert Brooks', imdb: 8.2, rt: 99,
-      frame: 'A worried clownfish dad and a forgetful blue fish bounce across the tops of a glowing pink forest of jellyfish.' },
-    { t: 'Finding Dory', y: 2016, star: 'Ellen DeGeneres', imdb: 7.2, rt: 94,
-      frame: 'A forgetful blue fish teams up with a grumpy, seven-armed octopus to sneak through a marine life center in California.' },
-    { t: 'Monsters, Inc.', y: 2001, star: 'Billy Crystal', imdb: 8.1, rt: 96, also: ['monsters inc', 'monsters incorporated'],
-      frame: 'A huge furry blue creature and a little green one-eyed one panic when a toddler in a pink shirt toddles into their world.' },
-    { t: 'Monsters University', y: 2013, star: 'John Goodman', imdb: 7.2, rt: 80,
-      frame: 'Two freshmen, one big and furry and one small and green, get kicked out of the scaring program and join the worst club on campus.' },
-    { t: 'The Incredibles', y: 2004, star: 'Holly Hunter', imdb: 8.0, rt: 97, also: ['incredibles'],
-      frame: 'A boy in a red supersuit runs so fast through a jungle island that he skims right across the water, with guards on flying saucer pods chasing him.' },
-    { t: 'Ratatouille', y: 2007, star: 'Patton Oswalt', imdb: 8.1, rt: 96,
-      frame: 'A rat hides under a clumsy young cook’s chef hat and pulls his hair to steer his arms around a busy Paris kitchen.' },
-    { t: 'WALL-E', y: 2008, star: 'Jeff Garlin', imdb: 8.4, rt: 95, also: ['wall e', 'walle'],
-      frame: 'A small, rusty trash-cube robot holds out a tiny green plant growing in an old boot to a sleek white robot.' },
-    { t: 'Up', y: 2009, star: 'Ed Asner', imdb: 8.3, rt: 98,
-      frame: 'A whole house lifted by thousands of colorful balloons floats over the city, while a boy scout clings to the front porch.' },
-    { t: 'Inside Out', y: 2015, star: 'Amy Poehler', imdb: 8.1, rt: 98, also: ['inside out 1'],
-      frame: 'Five glowing feelings crowd around a control panel in an 11-year-old girl’s head, arguing over who gets to push the buttons.' },
-    { t: 'Inside Out 2', y: 2024, star: 'Maya Hawke', imdb: 7.5, rt: 91,
-      frame: 'New feelings move into a teenage hockey player’s head, led by a jittery orange one who shows up with a mountain of luggage.' },
-    { t: 'Coco', y: 2017, star: 'Gael García Bernal', imdb: 8.4, rt: 97,
-      frame: 'A boy with a white guitar crosses a glowing bridge of orange marigold petals into a bright city full of friendly skeletons.' },
-    { t: 'Soul', y: 2020, star: 'Jamie Foxx', imdb: 8.0, rt: 95,
-      frame: 'A middle school band teacher falls through an open manhole and wakes up as a little blue spirit in a world before life on Earth.' },
-    { t: 'Luca', y: 2021, star: 'Jacob Tremblay', imdb: 7.4, rt: 91,
-      frame: 'Two sea monster boys dry off on a cliff above an Italian seaside town, dreaming of riding a scooter all over the world.' },
-    { t: 'Turning Red', y: 2022, star: 'Sandra Oh', imdb: 7.0, rt: 95,
-      frame: 'A 13-year-old girl in Toronto looks in the bathroom mirror and finds she has become a giant, fluffy panda with a striped tail overnight.' },
-    { t: 'Cars', y: 2006, star: 'Owen Wilson', imdb: 7.3, rt: 75, also: ['cars 1'],
-      frame: 'A cocky red racer on four wheels gets lost in a dusty little town on an old highway and is forced to repave its main road.' },
-    { t: 'Zootopia', y: 2016, star: 'Jason Bateman', imdb: 8.0, rt: 98, also: ['zootropolis'],
-      frame: 'A bunny police officer and a sly fox wait and wait while a smiling sloth slowly types in a license plate at the motor vehicle office.' },
-    { t: 'Moana', y: 2016, star: 'Dwayne Johnson', imdb: 7.6, rt: 95, also: ['moana 1'],
-      frame: 'A demigod with tattoos that move on their own shows off his giant magic fishhook to a girl and a very confused chicken.' },
-    { t: 'Frozen', y: 2013, star: 'Kristen Bell', imdb: 7.4, rt: 89, also: ['frozen 1'],
-      frame: 'A queen in a sparkling blue gown builds a shining palace out of ice on a snowy mountaintop, all by herself.' },
-    { t: 'Tangled', y: 2010, star: 'Mandy Moore', imdb: 7.7, rt: 89,
-      frame: 'Hundreds of glowing lanterns drift up around a little rowboat where a girl with 70 feet of golden hair sits with a thief.' },
-    { t: 'The Lion King', y: 1994, star: 'Matthew Broderick', imdb: 8.5, rt: 92, also: ['lion king'],
-      frame: 'On a rock high above the plains, a wise old baboon holds up a newborn cub while herds of animals below bow down.' },
-    { t: 'Aladdin', y: 1992, star: 'Robin Williams', imdb: 8.0, rt: 96,
-      frame: 'A young man and a princess fly over a desert city at night on a magic carpet, with the moon huge behind them.' },
-    { t: 'Beauty and the Beast', y: 1991, star: 'Angela Lansbury', imdb: 8.0, rt: 95,
-      frame: 'A young woman in a golden gown dances with a huge horned prince in a grand ballroom while a teapot and a candlestick watch.' },
-    { t: 'The Little Mermaid', y: 1989, star: 'Jodi Benson', imdb: 7.6, rt: 92, also: ['little mermaid'],
-      frame: 'A red-haired girl with a green fish tail and a purple seashell top sits on a rock as a huge wave crashes up behind her.' },
-    { t: 'Mulan', y: 1998, star: 'Eddie Murphy', imdb: 7.7, rt: 92,
-      frame: 'On a rainy night, a young woman cuts her long hair with a sword and rides off in her father’s armor to take his place.' },
-    { t: 'Lilo & Stitch', y: 2002, star: 'Tia Carrere', imdb: 7.4, rt: 85, also: ['lilo and stitch'],
-      frame: 'At an animal shelter in Hawaii, a little girl adopts a strange blue “dog” with giant ears that is not really a dog at all.' },
-    { t: 'Encanto', y: 2021, star: 'Stephanie Beatriz', imdb: 7.2, rt: 92,
-      frame: 'A girl in round glasses and an embroidered skirt watches her magical family house crack apart as its tiles and shutters flap on their own.' },
-    { t: 'Spider-Man: Into the Spider-Verse', y: 2018, star: 'Hailee Steinfeld', imdb: 8.4, rt: 97, also: ['into the spider verse', 'spider verse', 'spiderman into the spiderverse', 'into the spiderverse'],
-      frame: 'A Brooklyn teen in a suit he just customized with spray paint takes a leap off a skyscraper at night, and the city seems to turn upside down as he falls.' },
-    { t: 'Shrek', y: 2001, star: 'Mike Myers', imdb: 7.9, rt: 89, also: ['shrek 1'],
-      frame: 'A grumpy green ogre and a chatty donkey tiptoe across a rickety rope bridge over a lava pit to a dragon’s castle.' },
-    { t: 'How to Train Your Dragon', y: 2010, star: 'Gerard Butler', imdb: 8.1, rt: 99,
-      frame: 'A skinny Viking teen closes his eyes and holds out his hand, and a wounded black winged beast that can’t fly on its own presses its nose to it.' },
-    { t: 'Kung Fu Panda', y: 2008, star: 'Jack Black', imdb: 7.6, rt: 87,
-      frame: 'A chubby black-and-white bear and his tiny, furry master battle over the last dumpling with chopsticks, flipping it through the air.' },
-    { t: 'The Lego Movie', y: 2014, star: 'Chris Pratt', imdb: 7.7, rt: 96, also: ['lego movie'],
-      frame: 'A cheerful construction worker made of plastic bricks falls down a hole and finds a strange red piece stuck to his back.' },
-    { t: 'Despicable Me', y: 2010, star: 'Steve Carell', imdb: 7.6, rt: 80, also: ['despicable me 1'],
-      frame: 'A bald villain in a striped scarf reads three little girls a bedtime story about kittens, using finger puppets.' },
-    { t: 'Wreck-It Ralph', y: 2012, star: 'John C. Reilly', imdb: 7.7, rt: 87, also: ['wreck it ralph'],
-      frame: 'A huge video game bad guy with enormous fists sits in a circle at a support group for villains, held inside an old arcade game.' },
-    { t: 'Big Hero 6', y: 2014, star: 'Ryan Potter', imdb: 7.8, rt: 90,
-      frame: 'A white, puffy, inflatable robot pops out of its red case when a teenage boy stubs his toe, then waddles over to check him for injuries.' },
-    { t: 'The Iron Giant', y: 1999, star: 'Jennifer Aniston', imdb: 8.1, rt: 96, also: ['iron giant'],
-      frame: 'A 50-foot metal robot from space hides in a junkyard and snacks on old cars while a young boy keeps watch.' },
-    { t: 'Puss in Boots: The Last Wish', y: 2022, star: 'Antonio Banderas', imdb: 7.8, rt: 95, also: ['the last wish', 'puss in boots the last wish', 'puss in boots 2'],
-      frame: 'A sword-fighting cat in a feathered hat faces a hooded wolf with two sickles, and for the first time he is truly scared.' },
-    { t: 'The Mitchells vs. the Machines', y: 2021, star: 'Maya Rudolph', imdb: 7.6, rt: 97, also: ['mitchells vs the machines', 'the mitchells vs the machines'],
-      frame: 'A quirky family in a beat-up station wagon races away from an army of phone robots, with their googly-eyed pug in the back seat.' },
-    { t: 'The Wild Robot', y: 2024, star: 'Lupita Nyong’o', imdb: 8.2, rt: 97, also: ['wild robot'],
-      frame: 'A stranded helper machine washed up on a remote island full of animals raises an orphaned gosling and teaches it to fly before the flock heads south.' },
-    { t: 'KPop Demon Hunters', y: 2025, star: 'Arden Cho', imdb: 7.4, rt: 92, also: ['k pop demon hunters', 'kpop demon hunter'],
-      frame: 'Three singers in a chart-topping girl group perform for a packed stadium, then slip away to battle monsters with glowing weapons before the encore.' },
-    { t: 'E.T. the Extra-Terrestrial', y: 1982, star: 'Drew Barrymore', imdb: 7.9, rt: 99, also: ['et', 'e t', 'et the extra terrestrial', 'the extra terrestrial'],
-      frame: 'A boy pedals his bike across the night sky in front of a giant full moon, with a small wrinkly visitor in the basket.' },
-    { t: 'The Wizard of Oz', y: 1939, star: 'Judy Garland', imdb: 8.1, rt: 98, also: ['wizard of oz'],
-      frame: 'A girl in a blue gingham dress and ruby slippers skips down a yellow brick road with a scarecrow, a tin man and a lion.' },
-    { t: 'Mary Poppins', y: 1964, star: 'Julie Andrews', imdb: 7.8, rt: 96,
-      frame: 'A nanny floats down out of the London clouds holding an open umbrella and a carpetbag.' },
-    { t: 'Willy Wonka & the Chocolate Factory', y: 1971, star: 'Gene Wilder', imdb: 7.8, rt: 91, also: ['willy wonka', 'willy wonka and the chocolate factory'],
-      frame: 'Five kids and their grown-ups step into a candy garden with a flowing brown river, lollipop trees and little workers with orange faces and green hair.' },
-    { t: 'Wonka', y: 2023, star: 'Timothée Chalamet', imdb: 7.0, rt: 82,
-      frame: 'A young chocolate maker in a top hat and plum coat arrives in a snowy city with big dreams and hardly a coin in his pocket.' },
-    { t: 'The Princess Bride', y: 1987, star: 'Cary Elwes', imdb: 8.0, rt: 96, also: ['princess bride'],
-      frame: 'A masked man in black and a Spanish swordsman duel on top of giant cliffs, both switching hands in the middle of the fight.' },
-    { t: 'Back to the Future', y: 1985, star: 'Michael J. Fox', imdb: 8.5, rt: 93, also: ['back to the future 1'],
-      frame: 'A silver car with upward-swinging doors crashes into a farm family’s barn in 1955, and out climbs a teen in a yellow radiation suit.' },
-    { t: 'Paddington', y: 2014, star: 'Hugh Bonneville', imdb: 7.3, rt: 97, also: ['paddington 1'],
-      frame: 'A small bear from Peru waits at a London train station with a luggage tag around his neck, asking someone to look after him.' },
-    { t: 'Paddington 2', y: 2017, star: 'Hugh Grant', imdb: 7.8, rt: 99,
-      frame: 'A small bear in a blue coat and red hat accidentally turns a whole prison’s laundry pink.' },
-    { t: 'Babe', y: 1995, star: 'James Cromwell', imdb: 6.9, rt: 97,
-      frame: 'A little pig herds a flock of sheep at a sheepdog trial simply by asking them nicely, while a quiet farmer looks on.' },
-    { t: 'Matilda', y: 1996, star: 'Danny DeVito', imdb: 7.0, rt: 91,
-      frame: 'A little girl with a magic stare makes a piece of chalk write on the board all by itself, terrifying her cruel principal.' },
-    { t: 'School of Rock', y: 2003, star: 'Jack Black', imdb: 7.2, rt: 92,
-      frame: 'A fake substitute teacher secretly turns his fifth grade class into a band, hands out guitars and drums, and gives everyone a job.' },
-    { t: 'Elf', y: 2003, star: 'Will Ferrell', imdb: 7.0, rt: 85,
-      frame: 'A grown man in a green pointy-hat costume and yellow tights pours maple syrup and candy all over his spaghetti.' },
-    { t: 'The Parent Trap', y: 1998, star: 'Lindsay Lohan', imdb: 6.6, rt: 86, also: ['parent trap'],
-      frame: 'Two girls who look exactly alike meet at summer camp, play a prank war, then figure out they are twins.' },
-    { t: 'Freaky Friday', y: 2003, star: 'Jamie Lee Curtis', imdb: 6.3, rt: 88,
-      frame: 'A mom and her teen daughter open fortune cookies at a restaurant and wake up the next morning in each other’s bodies.' },
-    { t: 'Holes', y: 2003, star: 'Shia LaBeouf', imdb: 7.1, rt: 77,
-      frame: 'A boy in an orange jumpsuit digs in a dried-up lake bed at a desert camp under a scorching sun, one five-foot pit every single day.' },
-    { t: 'Remember the Titans', y: 2000, star: 'Denzel Washington', imdb: 7.8, rt: 72,
-      frame: 'A high school football coach wakes his team before dawn and runs them to a Civil War battlefield to teach them to come together.' },
-    { t: 'Cool Runnings', y: 1993, star: 'John Candy', imdb: 7.0, rt: 78,
-      frame: 'Four men from a tropical island who have never seen snow step off the plane into a freezing Canadian winter, ready to race a sled down an icy track.' },
-    { t: 'Jumanji: Welcome to the Jungle', y: 2017, star: 'Kevin Hart', imdb: 6.9, rt: 76, also: ['welcome to the jungle', 'jumanji welcome to the jungle', 'jumanji'],
-      frame: 'Four teens in detention get pulled into an old video game console and drop out of the sky into a rainforest in totally different grown-up bodies.' },
-    { t: 'Honey, I Shrunk the Kids', y: 1989, star: 'Rick Moranis', imdb: 6.4, rt: 75, also: ['honey i shrunk the kids'],
-      frame: 'Four teeny-tiny children ride on the back of a giant friendly ant through a backyard lawn that looks like a jungle.' },
-    { t: 'The Goonies', y: 1985, star: 'Sean Astin', imdb: 7.7, rt: 78, also: ['goonies'],
-      frame: 'A group of kids finds an old treasure map in an attic and follows it through booby-trapped tunnels to a hidden pirate ship.' },
-    { t: 'Ghostbusters', y: 1984, star: 'Bill Murray', imdb: 7.8, rt: 95, also: ['ghost busters'],
-      frame: 'Four men in tan jumpsuits with glowing packs on their backs face a giant smiling marshmallow man stomping through New York.' },
-    { t: 'Jurassic Park', y: 1993, star: 'Sam Neill', imdb: 8.2, rt: 91,
-      frame: 'A cup of water on a jeep’s dashboard ripples with each thundering footstep getting closer in the rain.' },
-    { t: 'Star Wars', y: 1977, star: 'Mark Hamill', imdb: 8.6, rt: 93, also: ['a new hope', 'star wars a new hope', 'star wars episode iv', 'star wars episode 4', 'star wars 4'],
-      frame: 'A farm boy stands outside his desert home and gazes at two suns setting over the sand.' },
-    { t: 'The Karate Kid', y: 1984, star: 'Ralph Macchio', imdb: 7.3, rt: 81, also: ['karate kid'],
-      frame: 'A teen balances on one leg on a wooden post at the beach, arms raised like a bird, practicing a kick.' },
-    { t: 'Big', y: 1988, star: 'Tom Hanks', imdb: 7.3, rt: 97,
-      frame: 'A boy who woke up as a grown man plays a duet with his boss by hopping across a giant floor piano in a toy store.' },
-  ],
-};
+export const MOVIES = { kids, comedy, adventure, heart, action, afterdark };
+export const CHECKED = 'Jan 1, 2027';

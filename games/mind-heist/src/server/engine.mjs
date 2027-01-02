@@ -1173,6 +1173,7 @@ export function view(room, viewerPid, now, { tv = false } = {}) {
     deck: { id: room.deckId, title: room.deckTitle, no: room.deckNo, kind: room.deckKind || null },
     settings: room.settings, phase: room.phase, phaseAt: room.phaseAt,
     challengeId: room.challengeId,
+    daily: room.daily ? { from: room.daily.from } : null,
     members: room.order.filter(id => room.members[id]).map(id => {
       const m = room.members[id];
       return { id, name: m.name, avatar: m.avatar, guest: m.guest, spec: m.spec, crew: crewOf(room, id), isHost: !!(m.pid && m.pid === room.hostId) };

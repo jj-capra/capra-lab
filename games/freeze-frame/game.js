@@ -1,7 +1,8 @@
-// Freeze Frame (Capra Lab, Dec 31 2026): one frozen moment from a movie, written out; name it for 15, with the star
-// for 10, with the year for 5. On your own or passing the phone, two to six players. No server.
-import { DECKS, MOVIES } from './movies.mjs';
-import { POINTS, TRIES, SOLO, EACH, MAX_PLAYERS, NAME_MAX, isRight, suggest, pointsFor, deal, mark } from './logic.mjs';
+// Freeze Frame (Capra Lab, Dec 31 2026; a video store and a movie theater since Jan 1 2027): a tape on the shelf with a
+// short clue and three Easter eggs, or a minimalist poster; name it for 15, with the star for 10, with the year for 5.
+// On your own or passing the phone, two to six players. No server.
+import { DECKS, MOVIES, CHECKED } from './movies.mjs';
+import { POINTS, TRIES, SOLO, EACH, MAX_PLAYERS, NAME_MAX, isRight, suggest, pointsFor, deal, mark, kindOf } from './logic.mjs';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,7 +19,7 @@ let deckId = store.get('ff.deck', DECKS[0].id);
 if (!DECKS.some((d) => d.id === deckId)) deckId = DECKS[0].id;
 let names = store.get('ff.players', null) || [labName() || 'Player 1'];
 function paintHome() {
-  $('decks').innerHTML = DECKS.map((d) => `<button class="deck" type="button" data-d="${d.id}" aria-pressed="${d.id === deckId}"><i>${d.emoji}</i><span><b>${esc(d.name.toUpperCase())}</b><span>${esc(d.blurb)} · ${MOVIES[d.id].length} movies</span></span></button>`).join('');
+  $('decks').innerHTML = DECKS.map((d) => `<button class="deck" type="button" data-d="${d.id}" aria-pressed="${d.id === deckId}" style="--dc:${d.color}"><i>${d.emoji}</i><span><b>${esc(d.name.toUpperCase())}</b><span>${esc(d.blurb)} · ${MOVIES[d.id].length} movies</span></span><em>${d.rated.join(' · ')}</em></button>`).join('');
   $('decks').querySelectorAll('.deck').forEach((b) => { b.onclick = () => { deckId = b.dataset.d; store.set('ff.deck', deckId); paintHome(); }; });
   $('players').innerHTML = names.map((n, i) => `<div class="prow"><input data-i="${i}" maxlength="${NAME_MAX}" value="${esc(n)}" placeholder="Player ${i + 1}" aria-label="Player ${i + 1}">${names.length > 1 ? `<button type="button" data-x="${i}" aria-label="Remove player ${i + 1}">✕</button>` : ''}</div>`).join('');
   $('players').querySelectorAll('input').forEach((inp) => { inp.oninput = () => { names[+inp.dataset.i] = inp.value; store.set('ff.players', names); }; });
@@ -40,7 +41,7 @@ function start() {
   let seen = store.get(`ff.seen.${deckId}`, []);
   if (list.filter((m) => !seen.includes(m.t)).length < total) seen = [];   // the deck ran out: start it over
   const movies = deal(list, seen, total);
-  game = { deck: deckId, list, players, frames: movies.map((m, i) => ({ m, p: i % players.length })), idx: 0, tries: 0, done: false, paid: false, seen };
+  game = { deck: deckId, list, players, frames: movies.map((m, i) => ({ m, p: i % players.length, kind: kindOf(i, players.length) })), idx: 0, tries: 0, done: false, paid: false, seen };
   show('play'); paintFrame();
 }
 const cur = () => game.frames[game.idx];
@@ -50,11 +51,53 @@ function paintFrame() {
   $('prog').textContent = `FRAME ${game.idx + 1} OF ${game.frames.length}`;
   $('scoreChip').textContent = `${p.name.toUpperCase()} · ${p.score}`;
   $('turn').hidden = !multi; $('turn').textContent = `${p.name.toUpperCase()}’S FRAME`;
-  $('frameNo').textContent = `FREEZE FRAME ${game.idx + 1}`;
-  $('frameTxt').textContent = f.m.frame;
+  paintScene(f, game.players.length);
   $('guessIn').value = ''; $('feedback').textContent = ''; $('feedback').className = 'feedback';
   $('asking').hidden = false; $('reveal').hidden = true; $('sugg').hidden = true;
   paintHints(); paintWorth();
+}
+// The video store (a tape face out with the clue, two props on the shelf and a sticker on the box) or the theater (a
+// poster of flat shapes: each [emoji, x %, y %, size % of the poster's width, color, turn°], and maybe one line).
+const SPINES = ['#E63946', '#F4A261', '#2A9D8F', '#3A86FF', '#8338EC', '#FFD23F', '#06D6A0', '#EF476F', '#118AB2'];
+function spines(seed, n) {
+  let h = '';
+  for (let i = 0; i < n; i++) { const k = (seed * 7 + i * 5) % SPINES.length; h += `<i class="spine" style="--sc:${SPINES[k]};height:${72 + ((seed + i * 13) % 5) * 6}%"></i>`; }
+  return h;
+}
+// the clue as big as the box allows (a TV across the room wants it big, a long clue has to fit)
+function fitClue() {
+  const el = $('vhsClue'), box = el.parentElement;
+  if (!box.clientHeight) return;
+  const cs = getComputedStyle(box), avail = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  let size = Math.max(14, Math.min(40, Math.round(box.clientHeight / 6)));
+  el.style.fontSize = size + 'px';
+  while (size > 12 && (el.offsetHeight > avail || el.scrollWidth > el.clientWidth + 1)) { size -= 1; el.style.fontSize = size + 'px'; }
+}
+const refit = () => { if (game && !$('shelf').hidden) fitClue(); };
+addEventListener('resize', refit);
+if (document.fonts) { document.fonts.ready.then(refit); document.fonts.addEventListener?.('loadingdone', refit); }
+function paintScene(f, players) {
+  const shelf = f.kind === 'shelf', deck = DECKS.find((d) => d.id === game.deck);
+  const on = shelf ? $('shelf') : $('theater'), off = shelf ? $('theater') : $('shelf');
+  off.hidden = true; on.hidden = false; on.classList.remove('in'); void on.offsetWidth; on.classList.add('in');
+  if (shelf) {
+    const seed = game.idx + f.m.t.length;
+    $('shelf').style.setProperty('--dc', deck.color);
+    $('shelfSign').textContent = ['NEW RELEASES', 'STAFF FAVORITES', 'JUST RETURNED', 'BACK IN STOCK'][seed % 4];
+    $('spinesL').innerHTML = spines(seed, 3); $('spinesR').innerHTML = spines(seed + 4, 3);
+    $('vhsNo').textContent = `No. ${String(game.idx + 1).padStart(2, '0')}`;
+    $('vhsClue').textContent = f.m.c;
+    fitClue(); requestAnimationFrame(fitClue);
+    $('vhsRated').textContent = f.m.r;
+    [$('egg1').textContent, $('egg2').textContent, $('egg3').textContent] = f.m.e;
+  } else {
+    const [bg, ink, shapes, line] = f.m.p;
+    const poster = $('poster');
+    poster.style.setProperty('--pb', bg); poster.style.setProperty('--pi', ink);
+    $('art').innerHTML = shapes.map(([e, x, y, size, c, r]) => `<span class="sil" aria-hidden="true" style="left:${x}%;top:${y}%;--s:${size};--c:${c || ink};--r:${r || 0}deg">${e}</span>`).join('');
+    $('posterLine').textContent = line || '';
+  }
+  $('stage').setAttribute('aria-label', shelf ? `A tape on the shelf: ${f.m.c} Around it: ${f.m.e.join(' ')}` : `A poster${f.m.p[3] ? ': ' + f.m.p[3] : ''}`);
 }
 function paintHints() {
   const f = cur(), t = game.tries, all = game.done;
@@ -63,11 +106,11 @@ function paintHints() {
 }
 function paintWorth() {
   $('worth').textContent = `WORTH ${POINTS[game.tries]}`;
-  $('worthWhy').textContent = ['On the frame alone', 'With the star’s name', 'With the year, last try'][game.tries];
+  $('worthWhy').textContent = ['On the first look', 'With the star’s name', 'With the year, last try'][game.tries];
 }
 function wrong(why) {
   game.tries++;
-  const s = $('still'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake');
+  const s = $('stage'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake');
   if (game.tries >= TRIES) return finish(false);
   $('feedback').className = 'feedback bad';
   $('feedback').textContent = `${why} ${game.tries === 1 ? 'Here’s a star from the movie.' : 'Here’s the year it came out.'}`;
@@ -91,9 +134,11 @@ function finish(got) {
   const last = game.idx >= game.frames.length - 1;
   const trailer = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${f.m.t} ${f.m.y} official trailer`)}`;
   $('reveal').innerHTML = `<div class="res ${got ? 'good' : 'miss'}">${res}</div><h2>${esc(f.m.t)}</h2>
-    <div class="meta">${f.m.y} · Starring ${esc(f.m.star)}</div>
+    ${f.m.pick ? '<span class="pick">STAFF PICK ♥</span>' : ''}
+    <div class="meta">${f.m.y} · Rated ${f.m.r} · Starring ${esc(f.m.star)}</div>
     <div class="scores"><span class="score">IMDb ★ ${f.m.imdb.toFixed(1)}</span><span class="score">Rotten Tomatoes 🍅 ${f.m.rt}%</span></div>
-    <small>Ratings as of Dec 31, 2026</small>
+    ${f.kind === 'shelf' ? `<span class="eggs-were">The Easter eggs: ${f.m.e.join(' ')}</span>` : ''}
+    <small>Ratings as of ${CHECKED}${f.m.pick && f.m.rt < 70 ? ' · a staff pick under 70%' : ''}</small>
     <a class="btn alt" href="${trailer}" target="_blank" rel="noopener">▶ Watch the trailer</a>
     <button class="btn big" type="button" id="nextBtn">${last ? 'SEE THE SCORES ▸' : 'NEXT FRAME ▸'}</button>`;
   $('reveal').hidden = false;

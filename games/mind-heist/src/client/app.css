@@ -1714,3 +1714,10 @@ button.code-chip { cursor: pointer; }
   .room:has(.lock-btn) .emo-row, .room:has(.next-row .btn) .emo-row { display: grid; grid-template-columns: repeat(2, 30px); border-radius: 16px; bottom: calc(6px + env(safe-area-inset-bottom, 0px) - var(--lab-gap, 0px)); }
   .room:has(.mic-btn) .lock-btn, .room:has(.mic-btn) .next-row .btn { font-size: 16px; padding-inline: 4px; }
 }
+
+/* the daily's clock and its time on the final (JC, Jan 1 2027) */
+.daily-clock { font-variant-numeric: tabular-nums; font-weight: 800; }
+.winner .timed { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; justify-self: stretch; }
+.winner .timed span { display: grid; justify-items: center; gap: 2px; padding: 8px 10px; border-radius: 14px; background: var(--ink); color: var(--chalk); }
+.winner .timed b { font-family: var(--f-display); font-weight: 800; font-size: clamp(26px, 6vw, 40px); line-height: 1; font-variant-numeric: tabular-nums; }
+.winner .timed small { font-size: 12px; font-weight: 700; color: var(--chalk-dim); }

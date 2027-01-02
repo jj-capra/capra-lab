@@ -74,7 +74,7 @@ export function publicProfile(p, today, viewerPid = null) {
     pid: p.pid, name: p.name, avatar: p.avatar, haul: p.haul, rank: r.name, rankI: r.i,
     streak: liveStreak(p, today), bestStreak: (p.streak || {}).best || 0,
     games: p.games, wins: p.wins, runs: p.runs, acc: p.answered ? Math.round((p.right / p.answered) * 100) : null,
-    best: p.best, week, today: daily ? { score: daily.score, grid: daily.grid, deckId: daily.deckId } : null,
+    best: p.best, week, today: daily ? { score: daily.score, grid: daily.grid, deckId: daily.deckId, ms: daily.ms ?? null, right: daily.right ?? null } : null,
     badges: Object.keys(p.badges || {}).length,
     trophies: (p.trophies || []).length,
   };

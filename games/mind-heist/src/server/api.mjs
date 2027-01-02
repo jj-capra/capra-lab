@@ -233,6 +233,11 @@ export function makeHandler(store, { clock = () => Date.now(), labCheck = askCap
           const official = room.kind === 'solo' && !room.challengeId && cal.featured && room.deckId === cal.featured.id
             && !(p.daily && p.daily.date === today) && !room.ended;
           results[mid] = P.applyGame(p, room, mid, now, { official, grid });
+          // the daily's time: from the clock's start to the last answer, and how many were right
+          if (official) {
+            results[mid].timed = { ms: Math.max(0, now - ((room.daily && room.daily.from) || room.created)), right: room.crews[0].right, of: 12 };
+            if (p.daily) { p.daily.ms = results[mid].timed.ms; p.daily.right = room.crews[0].right; }
+          }
           boardRuns[mid] = official && p.lab ? { handle: p.lab, name: p.name } : null;
         });
       } catch (e) { /* a missing profile should not block the others */ }
@@ -243,6 +248,7 @@ export function makeHandler(store, { clock = () => Date.now(), labCheck = askCap
         try {
           const b = await daily.begin('mind-heist', who);
           const from = b.first ? room.created : Math.min(b.at, room.created);
+          if (results[mid].timed) results[mid].timed.ms = now - from;   // the same time the board shows
           results[mid].board = await daily.post('mind-heist', who, room.crews[0].haul, now - from, { right: room.crews[0].right, of: 12 });
         } catch (e) { /* the board is extra: never lose the run over it */ }
       }));
@@ -409,21 +415,25 @@ export function makeHandler(store, { clock = () => Date.now(), labCheck = askCap
       const d = getDeck(body.deckId) || calendar(now).featured;
       if (!d || !isOpen(d.id, now, isHidden(d.id) && !!(await roleOf(me.profile)))) bad('That deck hasn’t dropped yet.');
       const host = { pid: me.pid, name: me.profile.name, avatar: me.profile.avatar };
+      // Today's official daily is timed (JC, Jan 1 2027: "I want the daily trivia to be timed to see how quickly they
+      // answered all questions and the answer total"). A lab player's clock starts at the first daily run opened today,
+      // the same clock as Capra Lab's board (so quitting and starting over costs time); anyone else's at this room.
+      const cal0 = calendar(now);
+      let dailyRun = null;
+      if (kind === 'solo' && cal0.featured && d.id === cal0.featured.id && !(me.profile.daily && me.profile.daily.date === pacificDate(now))) {
+        dailyRun = { from: now };
+        if (daily && me.profile.lab) {
+          try { const b = await daily.begin('mind-heist', { handle: me.profile.lab, name: me.profile.name }); if (b && !b.first && b.at) dailyRun.from = Math.min(b.at, now); } catch (e) { /* the board is extra */ }
+        }
+      }
       for (let i = 0; i < 6; i++) {
         const code = randomCode(kind === 'invite' ? 4 : 6);
         const settings = { ...(body.settings || {}) };
         settings.theme = cleanTheme(settings.theme || me.profile.theme);
         const room = E.newRoom({ kind, code, host, deck: d, deckNo: dropNo(d), settings, seed: randomSeed(), now });
+        if (dailyRun) room.daily = dailyRun;
         const w = await store.set(roomKey(code), room, { onlyIfNew: true });
-        if (w.modified) {
-          // today's official daily starts the lab board's clock (the first one opened today)
-          const cal0 = calendar(now);
-          if (daily && kind === 'solo' && me.profile.lab && cal0.featured && d.id === cal0.featured.id
-            && !(me.profile.daily && me.profile.daily.date === pacificDate(now))) {
-            await daily.begin('mind-heist', { handle: me.profile.lab, name: me.profile.name }).catch(() => {});
-          }
-          return json(200, { code, room: E.view(room, me.pid, now) });
-        }
+        if (w.modified) return json(200, { code, room: E.view(room, me.pid, now) });
       }
       bad('Could not open a room. Try again.', 503);
     }

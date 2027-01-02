@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'preact/hooks';
 import qrcode from 'qrcode-generator';
-import { html, Avatar, money, Money, LETTERS, crewClass, toast, confetti, useNow, copyText, shareOrCopy, gridEmoji,
+import { html, Avatar, money, Money, LETTERS, crewClass, toast, confetti, useNow, copyText, shareOrCopy, gridEmoji, clockText,
   BADGES, BADGE_ICONS, pickWord, Sheet } from './ui.js';
 import { th, themeId, setTheme, THEMES, THEME_IDS } from './themes.js';
 import { api, serverNow } from './api.js';
@@ -318,7 +318,8 @@ export function Room({ code, me, nav, tv = false, initial = null }) {
           ? html`<button class="chip host-chip on" onClick=${() => send('resume')}>Resume</button>`
           : html`<button class="chip host-chip" aria-haspopup="dialog" onClick=${() => setHostMenu(true)}>Host</button>`)}
         ${meshRef.current && html`<${LinkChip} st=${meshRef.current.status()} />`}
-        ${room.kind === 'solo' && html`<span class="chip plain">${room.challengeId ? 'Challenge' : 'Solo'}</span>`}
+        ${room.daily && phase !== 'final' && html`<${DailyClock} from=${room.daily.from} />`}
+        ${room.kind === 'solo' && html`<span class="chip plain">${room.challengeId ? 'Challenge' : room.daily ? 'Daily' : 'Solo'}</span>`}
         ${room.kind === 'party' && html`<span class="chip plain">Party</span>`}
       </header>
       ${body}
@@ -1312,7 +1313,7 @@ function boardText(room, res) {
   }).join(''));
   const head = `🧠 Mind Heist${room.deck.no ? ' No. ' + room.deck.no : ''} · ${room.deck.title}`;
   const lines = [head];
-  if (solo) lines.push(`${money(room.crews[0].haul)} · ${room.crews[0].right}/12${res && res.streak ? ` 🔥${res.streak}` : ''}`);
+  if (solo) lines.push(`${money(room.crews[0].haul)} · ${room.crews[0].right}/12${res && res.timed ? ` · ⏱ ${clockText(res.timed.ms)}` : ''}${res && res.streak ? ` 🔥${res.streak}` : ''}`);
   else room.crews.forEach((c, k) => lines.push(`${HEART[k]} ${crewLabel(room, k)} ${money(c.haul)}${room.winner === k ? ' 👑' : ''}`));
   lines.push(...rows);
   if (!solo && room.mvp) { const m = memberOf(room, room.mvp); lines.push(`MVP ${m.avatar} ${m.name}${room.stats && room.stats[m.id] ? ' ' + money(room.stats[m.id].earn) : ''}`); }
@@ -1347,6 +1348,12 @@ function PauseVeil({ room, send, tv }) {
   </div></div>`;
 }
 
+/* =================== the daily's clock (JC, Jan 1 2027: "timed to see how quickly they answered all questions") */
+function DailyClock({ from }) {
+  useNow(true, 500);
+  return html`<span class="chip plain daily-clock" role="timer" aria-label="Time on today’s daily">⏱ ${clockText(serverNow() - from)}</span>`;
+}
+
 /* =================== final =================== */
 
 function Final({ room, send, nav, tv, invite }) {
@@ -1371,7 +1378,8 @@ function Final({ room, send, nav, tv, invite }) {
       ? html`<section class="winner solo stk">
           <span class="tag">${room.challengeId ? 'Challenge run' : res && res.official ? 'Official daily' : 'Practice run'}</span>
           <h1 class="num">${money(room.crews[0].haul)}</h1>
-          <p style="font-weight:700">${room.crews[0].right} of 12 right${res && res.challenge ? ` · ${res.challenge.outcome === 'w' ? `You beat ${res.challenge.vs}` : res.challenge.outcome === 't' ? `Tied with ${res.challenge.vs}` : `${res.challenge.vs} wins this one`} (${money(res.challenge.theirs)})` : ''}</p>
+          ${res && res.timed && html`<div class="timed" aria-label="Your time and answers"><span><b>⏱ ${clockText(res.timed.ms)}</b><small>to answer all 12</small></span><span><b>✅ ${res.timed.right}/${res.timed.of}</b><small>right</small></span></div>`}
+          <p style="font-weight:700">${res && res.timed ? 'Today’s official run' : `${room.crews[0].right} of 12 right`}${res && res.challenge ? ` · ${res.challenge.outcome === 'w' ? `You beat ${res.challenge.vs}` : res.challenge.outcome === 't' ? `Tied with ${res.challenge.vs}` : `${res.challenge.vs} wins this one`} (${money(res.challenge.theirs)})` : ''}</p>
           <div class="row" style="justify-content:center">
             ${!room.challengeId && html`<button class="btn gum" onClick=${challenge}>Challenge a friend</button>`}
             ${room.challengeId && html`<button class="btn" onClick=${() => nav('/c/' + room.challengeId)}>See the challenge</button>`}

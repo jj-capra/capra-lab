@@ -378,6 +378,13 @@ once; each room is its own blob.
   `python3 tests/iphone_fit.py BASE OUT` after any layout or look change, and with `--home`
   (the Home Screen app: full 393 x 852 screen, real 59 px / 34 px safe areas, fails any button
   under the clock).
+- **The daily is on the clock** (JC, Jan 1 2027: "I want the daily trivia to be timed to see how quickly they answered
+  all questions and the answer total"). A solo run of today's drop that would be the official one gets `room.daily =
+  { from }` when it opens (a lab player's clock starts at the first daily room opened today, the same clock as Capra
+  Lab's board, so quitting and starting over costs time); the header shows ⏱ running; the final shows the time and
+  the answers right in two big boxes (`results[mid].timed = { ms, right, of }`, the board's own time for a lab player),
+  the results text adds "· ⏱ 3:42", and the profile keeps `daily.ms` and `daily.right` for the home card. Practice
+  runs and challenges have no clock. The board still ranks by money, then time.
 - **The stage: the host's phone on its side, mirrored to the TV** (JC, Jan 1 2027: "I hosted mind
   heist on my phone to my tv and it was hard to read. I want it to flash the score and make
   everything viewable without scroll. This should cut to different screens in a dynamic way").

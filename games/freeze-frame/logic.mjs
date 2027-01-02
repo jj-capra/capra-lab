@@ -60,3 +60,11 @@ export function deal(list, seen, n, random = Math.random) {
   return [...fresh, ...old].slice(0, Math.min(n, list.length));
 }
 export const mark = (pts) => (pts === POINTS[0] ? '🟩' : pts > 0 ? '🟨' : '🟥');
+// JC, Jan 1 2027: "five decks of words and clues and five decks of minimalist movie posters". Frames come in rounds
+// (one frame for each player), and the rounds take turns: the video store shelf, then the theater poster, so everyone
+// gets the same mix (ten on your own: five and five).
+export const KINDS = ['shelf', 'poster'];
+export const kindOf = (idx, players = 1) => KINDS[Math.floor(idx / Math.max(1, players)) % KINDS.length];
+// JC's rule, with his favorites let in (Jan 1 2027: "Let my favorites in"): IMDb 6.0+ and Rotten Tomatoes 70%+,
+// or a staff pick whose real score shows on the answer card.
+export const meetsRule = (m) => m.imdb >= 6.0 && (m.rt >= 70 || !!m.pick);

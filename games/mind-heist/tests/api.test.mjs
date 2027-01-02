@@ -330,15 +330,25 @@ test('solo daily: official once per day, streaks, challenge head to head', async
   const home = await R.call('GET', '/home', null, jc);
   const runA = await R.call('POST', '/rooms', { kind: 'solo', deckId: home.today.id }, jc);
   assert.equal(runA.room.phase, 'board');
+  assert.ok(runA.room.daily && runA.room.daily.from, 'today’s daily run is on the clock');
+  R.tick(90000);   // a minute and a half of thinking on top of the answers
   let v = await playRun(jc, runA.code, true);
   assert.equal(v.phase, 'final');
   assert.equal(v.results[jc.pid].official, true);
+  // JC, Jan 1 2027: "timed to see how quickly they answered all questions and the answer total"
+  const timed = v.results[jc.pid].timed;
+  assert.ok(timed && timed.ms >= 90000 && timed.right === 12 && timed.of === 12, 'the daily reports its time and the answers right');
+  const meNow = (await R.call('GET', '/me', null, jc)).me.today;
+  assert.equal(meNow.ms, timed.ms, 'the home card keeps the time');
+  assert.equal(meNow.right, 12);
   assert.ok(v.results[jc.pid].badges.includes('flawless'));
   const score = v.crews[0].haul;
   // second run of the same drop the same day is practice
   const runB = await R.call('POST', '/rooms', { kind: 'solo', deckId: home.today.id }, jc);
+  assert.equal(runB.room.daily, null, 'a practice run has no clock');
   v = await playRun(jc, runB.code, false);
   assert.equal(v.results[jc.pid].official, false);
+  assert.equal(v.results[jc.pid].timed, undefined);
   assert.equal((await R.call('GET', '/me', null, jc)).me.today.score, score, 'daily score keeps the official run');
   // Challenge from the first run
   const ch = await R.call('POST', '/challenges', { code: runA.code }, jc);
