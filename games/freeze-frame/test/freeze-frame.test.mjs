@@ -3,8 +3,12 @@ import { readFileSync } from 'node:fs';
 import { DECKS, MOVIES } from '../movies.mjs';
 import { POINTS, norm, isRight, suggest, pointsFor, deal, mark, SOLO, EACH, kindOf, meetsRule } from '../logic.mjs';
 import { EARN } from '../../../public/lab/wallet-catalog.mjs';
+import { drawPoster, KINDS, OB_KINDS, AN_KINDS } from '../art.mjs';
 
 let fails = 0;
+// every layer of a poster is one the kit draws (a prop or animal it doesn't know would silently draw nothing)
+const layersKnown = (L) => L.every((l) => Array.isArray(l) && (l[0] === 'g' ? layersKnown(l[2] || []) : KINDS.includes(l[0]))
+  && (l[0] !== 'ob' || OB_KINDS.includes(l[5])) && (l[0] !== 'an' || AN_KINDS.includes(l[5])));
 const ok = (c, m) => { if (c) console.log('  ok   ' + m); else { fails++; console.log('  FAIL ' + m); } };
 
 // ---- the movies: JC's lines (IMDb 6.0+, Rotten Tomatoes 70%+ unless a staff pick), the hints, and frames that don't give it away
@@ -15,18 +19,22 @@ for (const d of DECKS) {
   ok(list.every(meetsRule), `${d.name}: every movie is IMDb 6.0+ and Rotten Tomatoes 70%+ (or a staff pick)${list.filter((m) => !meetsRule(m)).map((m) => ' ' + m.t).join(',')}`);
   ok(list.every((m) => m.t && m.star && m.c && Number.isInteger(m.y) && m.y >= 1930 && m.y <= 2026), `${d.name}: every movie has a title, a star, a year and a clue`);
   ok(list.every((m) => d.rated.includes(m.r)), `${d.name}: every movie is rated ${d.rated.join(' or ')}${list.filter((m) => !d.rated.includes(m.r)).map((m) => ' ' + m.t).join(',')}`);
-  ok(list.every((m) => Array.isArray(m.e) && m.e.length === 3 && m.e.every((x) => typeof x === 'string' && x && x.length <= 8)), `${d.name}: three Easter eggs on every shelf`);
-  ok(list.every((m) => Array.isArray(m.p) && m.p.length === 4 && /^#[0-9A-F]{6}$/i.test(m.p[0]) && /^#[0-9A-F]{6}$/i.test(m.p[1]) && m.p[2].length >= 1
-    && m.p[2].every(([e, x, y, size, c]) => e && x >= 0 && x <= 100 && y >= 0 && y <= 100 && size > 0 && size <= 100 && (c === undefined || /^#[0-9A-F]{6}$/i.test(c)))
-    && typeof m.p[3] === 'string'), `${d.name}: a poster for every movie`);
+  ok(list.every((m) => Array.isArray(m.s) && m.s.length === 4 && m.s.every((x) => typeof x === 'string' && x.length >= 4 && x.length <= 22) && !/\p{Extended_Pictographic}/u.test(m.c + m.s.join(''))),
+    `${d.name}: four Scene Selections on the back of every box, no emoji${list.filter((m) => !Array.isArray(m.s) || m.s.length !== 4 || m.s.some((x) => x.length > 22)).map((m) => ' ' + m.t).join(',')}`);
+  const bad = list.filter((m) => {
+    if (!m.p || !Array.isArray(m.p.L) || m.p.L.length < 4 || typeof m.p.line !== 'string' || !/^#[0-9A-F]{6}$/i.test(m.p.ink || '')) return true;
+    if (!layersKnown(m.p.L)) return true;
+    try { const svg = drawPoster(m.p, 't' + norm(m.t).replace(/\W/g, '')); return !svg.startsWith('<svg') || /NaN|undefined|Infinity/.test(svg); } catch { return true; }
+  });
+  ok(!bad.length, `${d.name}: a drawn poster for every movie (known layers, props and animals, no NaN)${bad.map((m) => ' ' + m.t).join(',')}`);
   ok(new Set(list.map((m) => norm(m.t))).size === list.length, `${d.name}: no movie twice`);
   const give = list.filter((m) => {
-    const words = norm(m.c + ' ' + m.p[3]).split(' ');
+    const words = norm(m.c + ' ' + m.p.line + ' ' + m.s.join(' ')).split(' ');
     return norm(m.t).split(' ').filter((w) => w.length >= 4 && !STOP.has(w)).some((w) => { const stem = w.replace(/s$/, ''); return words.some((x) => x.startsWith(stem)); });
   });
-  ok(!give.length, `${d.name}: no clue or poster line says a word of its title${give.length ? ' (' + give.map((m) => m.t).join(', ') + ')' : ''}`);
-  const long = list.filter((m) => m.c.length > 110 || m.p[3].length > 36 || /["“”].{12,}["“”]/.test(m.c + m.p[3]));
-  ok(!long.length, `${d.name}: clues are short, poster lines shorter, and nothing is quoted${long.map((m) => ' ' + m.t).join(',')}`);
+  ok(!give.length, `${d.name}: no blurb, poster line or scene says a word of its title${give.length ? ' (' + give.map((m) => m.t).join(', ') + ')' : ''}`);
+  const long = list.filter((m) => m.c.length > 110 || m.p.line.length > 36 || /["“”].{12,}["“”]/.test(m.c + m.p.line));
+  ok(!long.length, `${d.name}: blurbs are short, poster lines shorter, and nothing is quoted${long.map((m) => ' ' + m.t).join(',')}`);
   ok(list.every((m) => isRight(m.t, m, list) && (m.also || []).every((a) => isRight(a, m, list))), `${d.name}: every title and alias counts as right`);
   ok(list.every((m) => list.every((o) => o === m || (!isRight(o.t, m, list) && (o.also || []).every((a) => !isRight(a, m, list))))), `${d.name}: no title or alias counts for another movie`);
 }
@@ -60,6 +68,7 @@ ok(/calc\(var\(--st\) \+ 10px\)/.test(html) && html.includes('var(--lab-h'), 'cl
 ok(js.includes("CapraShare.text({ emoji: '🎬', game: 'Freeze Frame'") && js.includes("CapraWallet.earn('freeze-frame'"), 'results share and pay the lab way');
 ok(EARN['freeze-frame'] && EARN['freeze-frame'].game.amber > 0 && EARN['freeze-frame'].perfect.shards > 0, 'the wallet pays a game and a perfect one');
 ok(!/<img|imdb\.com\/|m\.media-amazon/i.test(html + js), 'no studio stills or IMDb images');
+ok(js.includes("from './art.mjs'") && js.includes('drawPoster(f.m.p'), 'the theater draws its poster with the kit');
 ok(js.includes('youtube.com/results?search_query='), 'the answer links out to the trailer');
 
 console.log(fails ? `\n${fails} FAILURE(S)` : '\nPASS  freeze-frame: the movies, the rules, the page');

@@ -15,18 +15,31 @@ away. I want it to be a bit harder." "Maybe they are minimalist poster instead o
 five decks of words and clues and five decks of minimalist movie posters with maybe one clue. I want this to feel like
 a movie theater with a poster or a video store shelf." He likes that the box suggests titles as you type: keep it.
 
-- **The shelf** (`kind: 'shelf'`): CAPRA VIDEO's neon sign, tapes on a wooden shelf, one box turned face out with the
-  clue (`c`, short and vague, fitted to the box by `fitClue`), two props on the shelf and a sticker on the box: the
-  three Easter eggs (`e`, emoji of things from the movie). The answer card lists the eggs afterward.
-- **The theater** (`kind: 'poster'`): NOW SHOWING in bulbs, red curtains, one poster in a lit frame: flat one-color
-  shapes made from emoji (`.sil`: the glyph drawn as a silhouette with `color: transparent; text-shadow`), laid out by
-  `p = [background, ink, shapes, line]`, each shape `[emoji, x %, y %, size % of the poster's width, color?, turn°?]` in
-  the top 80% of the poster, the line at the bottom like a billing block.
+Later that night, with three minimalist fan posters as the bar: "I need this level of detail in the posters. The video
+shelf can't have emojis as clues. It is way too obvious. I need you to spend a lot more time on the details."
+
+- **The shelf** (`kind: 'shelf'`): CAPRA VIDEO's neon sign, tapes on a wooden shelf, and the tape in your hands turned
+  over: the back of the box. The blurb (`c`, short and vague, fitted by `fitClue`), four **Scene Selections** (`s`,
+  each 22 letters at most: small moments only a fan would catch, the Easter eggs), the rating, a made-up barcode, a BE
+  KIND REWIND sticker and a price dot. No emoji anywhere on it.
+- **The theater** (`kind: 'poster'`): NOW SHOWING in bulbs, red curtains, one poster in a lit frame, drawn by our own
+  kit, **`art.mjs`**: flat vector art on a 200×300 sheet in the style of minimalist fan posters (layered skies,
+  skylines, figures in poses, cars, ships, animals, about 80 props), with paper grain, a vignette and a billing block
+  (the poster's `line` in Oswald, two billing bars, three bars across the top). `p = { L, line, ink, fade }`: `L` is
+  the layers, each `[kind, ...args]` drawn in order (the kinds are `KINDS`, props `OB_KINDS`, animals `AN_KINDS`;
+  `ground`, `trees`, `hills`, `sea` and friends fill down to the bottom, so only use them at a ground line), `fade`
+  darkens the bottom behind the line. `drawPoster(p, id)` returns the SVG; ids are unique per poster.
+- Cartoons (most of Kids' Matinee) get the places and the things in them, never the characters: a bedroom's cloud
+  wallpaper, a door vault, a rose under glass, a house under balloons. Live action gets silhouettes, never a likeness.
+  A famous poster isn't copied either (Jaws got barrels and a lifeguard chair, not the swimmer; E.T. got the bike on
+  the lawn, not the moon).
+- Render a deck to check it by eye: draw every `p` with `drawPoster` into one HTML page and screenshot it. Look for
+  things hidden behind the fade or behind a filled layer, and things too small to read at phone size.
 - Frames come in rounds (one frame each) and the rounds take turns, shelf then poster (`kindOf` in `logic.mjs`): ten on
   your own is five and five, and passing the phone everyone gets the same mix.
-- Everything on screen is ours: no studio stills, posters, logos, characters' names, title words (the test checks
-  the clue and the poster line), quoted lines or lyrics. A famous poster's layout isn't copied either (Jaws got
-  barrels, not the swimmer; Shawshank got the hammer, not the rain). The answer card links out to the trailer with a
+- Everything on screen is ours: no studio stills, posters, logos, characters or their names, title words (the test
+  checks the blurb, the poster line and the Scene Selections, by stem: Holes can't say "hole"), quoted lines ("Anyone
+  can cook" is a line, so Ratatouille's poster says something else) or lyrics. The answer card links out to the trailer with a
   YouTube search, after the guess, never an embed.
 
 ## How it plays
@@ -39,7 +52,7 @@ a movie theater with a poster or a video store shelf." He likes that the box sug
   numbers must match, so Toy Story 2 is never 3. `also` lists other ways to type a title (no alias shared by two movies
   in one deck).
 - The answer card: title, year, rating, the star, IMDb and Rotten Tomatoes (as of `CHECKED`), a STAFF PICK sticker for
-  JC's favorites, the Easter eggs, Watch the trailer.
+  JC's favorites, Watch the trailer.
 - A device remembers what it has seen (`ff.seen.<deck>`) and deals the unseen first, starting over when it runs out.
 - The final: scores (👑), the lab's results text (🟩 first try, 🟨 with a hint, 🟥 missed, a row per player), the
   wallet (`freeze-frame`: amber a game, a shard for every frame on the first try).
@@ -63,10 +76,10 @@ ranked guides for Robin Williams, Christian Bale and John Candy, its '90s blockb
 About Bob?, Splash and My Girl. The other new titles' scores are as known then, all well clear of 70% but the closest
 (Interstellar 73, Gladiator and Pirates 80): **give those a live check** before trusting the exact numbers, and IMDb
 numbers are approximate (all clear of 6.0; the lowest are the picks Reign of Fire and Thor: Love and Thunder at 6.2).
-A new movie: its deck file, a clue, three eggs, a poster, checked ratings.
+A new movie: its deck file, a blurb, four Scene Selections, a drawn poster (rendered and looked at), checked ratings.
 
 ## Files
 
 `index.html` (page and styles; sideways puts the scene as tall as the screen with the guessing beside it), `game.js`
-(`paintScene`, `fitClue`), `logic.mjs` (scoring, matching, dealing, `kindOf`, `meetsRule`), `movies.mjs`, `decks/*.mjs`,
+(`paintScene`, `fitClue`, `barcode`), `art.mjs` (the poster kit), `logic.mjs` (scoring, matching, dealing, `kindOf`, `meetsRule`), `movies.mjs`, `decks/*.mjs`,
 `test/freeze-frame.test.mjs`. `scripts/build.mjs` copies them to `public/freeze-frame/`. Test hook: `window.__ff`.

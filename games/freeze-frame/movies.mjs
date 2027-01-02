@@ -8,7 +8,9 @@
 // minimalist movie posters", "like a movie theater with a poster or a video store shelf".
 //
 // We can't use the studios' stills or posters (copyright, and photos of real actors), so every frame is our own:
-// a shelf clue in our words with three Easter eggs (emoji props), or a minimalist poster of flat emoji shapes.
+// the back of a rental box in our words (a vague blurb and four Scene Selections that are the Easter eggs), or a
+// minimalist poster drawn by art.mjs. Jan 1 2027, JC: "I need this level of detail in the posters. The video shelf
+// can't have emojis as clues. It is way too obvious."
 // Each deck file says what a movie holds. pick: a staff pick, in under Rotten Tomatoes 70% (its real score shows).
 import kids from './decks/kids.mjs';
 import comedy from './decks/comedy.mjs';

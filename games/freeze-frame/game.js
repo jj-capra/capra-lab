@@ -1,8 +1,9 @@
-// Freeze Frame (Capra Lab, Dec 31 2026; a video store and a movie theater since Jan 1 2027): a tape on the shelf with a
-// short clue and three Easter eggs, or a minimalist poster; name it for 15, with the star for 10, with the year for 5.
+// Freeze Frame (Capra Lab, Dec 31 2026; a video store and a movie theater since Jan 1 2027): the back of a rental tape
+// (a vague blurb and four Scene Selections), or a drawn poster; name it for 15, with the star for 10, with the year for 5.
 // On your own or passing the phone, two to six players. No server.
 import { DECKS, MOVIES, CHECKED } from './movies.mjs';
 import { POINTS, TRIES, SOLO, EACH, MAX_PLAYERS, NAME_MAX, isRight, suggest, pointsFor, deal, mark, kindOf } from './logic.mjs';
+import { drawPoster } from './art.mjs';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -56,26 +57,21 @@ function paintFrame() {
   $('asking').hidden = false; $('reveal').hidden = true; $('sugg').hidden = true;
   paintHints(); paintWorth();
 }
-// The video store (a tape face out with the clue, two props on the shelf and a sticker on the box) or the theater (a
-// poster of flat shapes: each [emoji, x %, y %, size % of the poster's width, color, turn°], and maybe one line).
+// The video store (the back of a rental tape: a vague blurb, four Scene Selections that are the Easter eggs, the fine
+// print) or the theater (a poster drawn by art.mjs from the movie's spec, with its one line).
 const SPINES = ['#E63946', '#F4A261', '#2A9D8F', '#3A86FF', '#8338EC', '#FFD23F', '#06D6A0', '#EF476F', '#118AB2'];
 function spines(seed, n) {
   let h = '';
   for (let i = 0; i < n; i++) { const k = (seed * 7 + i * 5) % SPINES.length; h += `<i class="spine" style="--sc:${SPINES[k]};height:${72 + ((seed + i * 13) % 5) * 6}%"></i>`; }
   return h;
 }
-// the clue as big as the box allows (a TV across the room wants it big, a long clue has to fit)
-function fitClue() {
-  const el = $('vhsClue'), box = el.parentElement;
-  if (!box.clientHeight) return;
-  const cs = getComputedStyle(box), avail = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-  let size = Math.max(14, Math.min(40, Math.round(box.clientHeight / 6)));
-  el.style.fontSize = size + 'px';
-  while (size > 12 && (el.offsetHeight > avail || el.scrollWidth > el.clientWidth + 1)) { size -= 1; el.style.fontSize = size + 'px'; }
+// a made-up barcode from the title, so every tape's is different
+function barcode(t) {
+  let h = 7, x = 1, bars = '';
+  for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  while (x < 58) { const w = 0.6 + (h % 3) * 0.7; bars += `<rect x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="16" fill="#120E18"/>`; x += w + 0.6 + ((h >> 3) % 3) * 0.6; h = (Math.imul(h, 1103515245) + 12345) >>> 0; }
+  return bars;
 }
-const refit = () => { if (game && !$('shelf').hidden) fitClue(); };
-addEventListener('resize', refit);
-if (document.fonts) { document.fonts.ready.then(refit); document.fonts.addEventListener?.('loadingdone', refit); }
 function paintScene(f, players) {
   const shelf = f.kind === 'shelf', deck = DECKS.find((d) => d.id === game.deck);
   const on = shelf ? $('shelf') : $('theater'), off = shelf ? $('theater') : $('shelf');
@@ -84,21 +80,30 @@ function paintScene(f, players) {
     const seed = game.idx + f.m.t.length;
     $('shelf').style.setProperty('--dc', deck.color);
     $('shelfSign').textContent = ['NEW RELEASES', 'STAFF FAVORITES', 'JUST RETURNED', 'BACK IN STOCK'][seed % 4];
-    $('spinesL').innerHTML = spines(seed, 3); $('spinesR').innerHTML = spines(seed + 4, 3);
-    $('vhsNo').textContent = `No. ${String(game.idx + 1).padStart(2, '0')}`;
+    const n = innerWidth > innerHeight ? 3 : 1; $('spinesL').innerHTML = spines(seed, n); $('spinesR').innerHTML = spines(seed + 4, n);
+    $('vhsNo').textContent = `RENTAL No. ${String(game.idx + 1).padStart(2, '0')}`;
     $('vhsClue').textContent = f.m.c;
-    fitClue(); requestAnimationFrame(fitClue);
+    $('vhsScenes').innerHTML = f.m.s.map((x) => `<li>${esc(x)}</li>`).join('');
     $('vhsRated').textContent = f.m.r;
-    [$('egg1').textContent, $('egg2').textContent, $('egg3').textContent] = f.m.e;
+    $('barcode').innerHTML = barcode(f.m.t);
+    fitClue(); requestAnimationFrame(fitClue);
   } else {
-    const [bg, ink, shapes, line] = f.m.p;
-    const poster = $('poster');
-    poster.style.setProperty('--pb', bg); poster.style.setProperty('--pi', ink);
-    $('art').innerHTML = shapes.map(([e, x, y, size, c, r]) => `<span class="sil" aria-hidden="true" style="left:${x}%;top:${y}%;--s:${size};--c:${c || ink};--r:${r || 0}deg">${e}</span>`).join('');
-    $('posterLine').textContent = line || '';
+    $('poster').innerHTML = drawPoster(f.m.p, 'fp' + game.idx);
   }
-  $('stage').setAttribute('aria-label', shelf ? `A tape on the shelf: ${f.m.c} Around it: ${f.m.e.join(' ')}` : `A poster${f.m.p[3] ? ': ' + f.m.p[3] : ''}`);
+  $('stage').setAttribute('aria-label', shelf ? `The back of a tape: ${f.m.c} Scene selections: ${f.m.s.join(', ')}.` : `A poster${f.m.p.line ? ': ' + f.m.p.line : ''}`);
 }
+// the clue as big as the box allows (a TV across the room wants it big, a long clue has to fit)
+function fitClue() {
+  const el = $('vhsClue'), box = el.parentElement;
+  if (!box.clientHeight) return;
+  const cs = getComputedStyle(box), avail = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  let size = Math.max(14, Math.min(30, Math.round(box.clientHeight / 4.2)));
+  el.style.fontSize = size + 'px';
+  while (size > 11 && (el.offsetHeight > avail || el.scrollWidth > el.clientWidth + 1)) { size -= 1; el.style.fontSize = size + 'px'; }
+}
+const refit = () => { if (game && !$('shelf').hidden) fitClue(); };
+addEventListener('resize', refit);
+if (document.fonts) { document.fonts.ready.then(refit); document.fonts.addEventListener?.('loadingdone', refit); }
 function paintHints() {
   const f = cur(), t = game.tries, all = game.done;
   $('hStar').classList.toggle('on', t >= 1 || all); $('hStarTxt').textContent = t >= 1 || all ? f.m.star : '?';
@@ -137,7 +142,6 @@ function finish(got) {
     ${f.m.pick ? '<span class="pick">STAFF PICK ♥</span>' : ''}
     <div class="meta">${f.m.y} · Rated ${f.m.r} · Starring ${esc(f.m.star)}</div>
     <div class="scores"><span class="score">IMDb ★ ${f.m.imdb.toFixed(1)}</span><span class="score">Rotten Tomatoes 🍅 ${f.m.rt}%</span></div>
-    ${f.kind === 'shelf' ? `<span class="eggs-were">The Easter eggs: ${f.m.e.join(' ')}</span>` : ''}
     <small>Ratings as of ${CHECKED}${f.m.pick && f.m.rt < 70 ? ' · a staff pick under 70%' : ''}</small>
     <a class="btn alt" href="${trailer}" target="_blank" rel="noopener">▶ Watch the trailer</a>
     <button class="btn big" type="button" id="nextBtn">${last ? 'SEE THE SCORES ▸' : 'NEXT FRAME ▸'}</button>`;

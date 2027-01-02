@@ -172,7 +172,7 @@ async function buildFreezeFrame() {
   const game = path.join(ROOT, 'games', 'freeze-frame'), out = path.join(ROOT, 'public', 'freeze-frame');
   await fs.rm(out, { recursive: true, force: true });
   await fs.mkdir(out, { recursive: true });
-  for (const f of ['index.html', 'game.js', 'logic.mjs', 'movies.mjs']) await fs.copyFile(path.join(game, f), path.join(out, f));
+  for (const f of ['index.html', 'game.js', 'logic.mjs', 'movies.mjs', 'art.mjs']) await fs.copyFile(path.join(game, f), path.join(out, f));
   await fs.mkdir(path.join(out, 'decks'), { recursive: true });
   for (const f of await fs.readdir(path.join(game, 'decks'))) if (f.endsWith('.mjs')) await fs.copyFile(path.join(game, 'decks', f), path.join(out, 'decks', f));
   console.log('built public/freeze-frame/');
